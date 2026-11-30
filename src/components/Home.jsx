@@ -2,15 +2,26 @@ import { useRef, useEffect, useState } from 'react'
 import Navbar from './Navbar.jsx'
 import { GAMES } from '../data/games.js'
 import { openPage } from '../publicUrl.js'
+import HowTo from './HowTo.jsx'
 
 export default function Home({ onOpenGame, onOpenLogoQuiz, onOpenOkNok, onOpenSubmit }) {
   const cardRefs = useRef([])
   const plusRef = useRef(null)
+  const helpRef = useRef(null)
   const optRefs = useRef([])
   const [menu, setMenu] = useState(false)
+  const [howto, setHowto] = useState(() => {
+    // İlk açılışta bir kez otomatik göster
+    try {
+      if (localStorage.getItem('ys_howto_seen')) return false
+      localStorage.setItem('ys_howto_seen', '1')
+      return true
+    } catch { return false }
+  })
+  const closeHowto = () => { setHowto(false); setTimeout(() => helpRef.current?.focus(), 50) }
 
   useEffect(() => {
-    const t = setTimeout(() => cardRefs.current[0]?.focus(), 100)
+    const t = setTimeout(() => { if (!document.querySelector('.howto-box')) cardRefs.current[0]?.focus() }, 100)
     return () => clearTimeout(t)
   }, [])
 
@@ -35,7 +46,7 @@ export default function Home({ onOpenGame, onOpenLogoQuiz, onOpenOkNok, onOpenSu
       cardRefs.current[idx + 1]?.focus()
     } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
       e.preventDefault()
-      if (idx === 0) plusRef.current?.focus()
+      if (idx === 0) helpRef.current?.focus()
       else cardRefs.current[idx - 1]?.focus()
     }
   }
@@ -80,14 +91,30 @@ export default function Home({ onOpenGame, onOpenLogoQuiz, onOpenOkNok, onOpenSu
       <Navbar
         onHome={() => {}}
         right={
+          <>
+          <button
+            ref={helpRef}
+            className="nav-plus nav-help"
+            title="Nasıl oynanır?"
+            aria-label="Nasıl oynanır?"
+            onClick={() => setHowto(true)}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown') { e.preventDefault(); cardRefs.current[0]?.focus() }
+              else if (e.key === 'ArrowRight') { e.preventDefault(); plusRef.current?.focus() }
+            }}
+          >?</button>
           <button
             ref={plusRef}
             className="nav-plus"
             title="Kart / Soru gönder"
             aria-label="Kart / Soru gönder"
             onClick={() => setMenu(true)}
-            onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); cardRefs.current[0]?.focus() } }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown') { e.preventDefault(); cardRefs.current[0]?.focus() }
+              else if (e.key === 'ArrowLeft') { e.preventDefault(); helpRef.current?.focus() }
+            }}
           >+</button>
+          </>
         }
       />
       <div className="screen screen-welcome">
@@ -113,6 +140,8 @@ export default function Home({ onOpenGame, onOpenLogoQuiz, onOpenOkNok, onOpenSu
           ))}
         </div>
       </div>
+
+      {howto && <HowTo onClose={closeHowto} />}
 
       {menu && (
         <div className="modal-back" onClick={closeMenu}>

@@ -742,3 +742,28 @@ input:focus-visible {
 /* Uygulama simgesi (emoji yerine) */
 .logo-img { width: 1.6em; height: 1.6em; border-radius: 0; object-fit: cover; display: inline-block; vertical-align: middle; }
 .welcome-hero .logo-img, .splash-emoji .logo-img { display: block; margin: 0 auto; }
+
+/* Nasıl oynanır */
+.nav-right { display: flex; gap: 10px; align-items: center; }
+.nav-help { font-size: 20px; padding: 0; }
+.howto-box { max-width: 520px; }
+.howto-step { text-align: center; padding: 6px 4px 0; min-height: 190px; display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; }
+.howto-emoji { font-size: 54px; line-height: 1; }
+.howto-step-title { font-size: 22px; font-weight: 800; }
+.howto-step-text { color: var(--text-muted); font-size: 16px; line-height: 1.5; max-width: 420px; }
+.howto-dots { display: flex; gap: 8px; justify-content: center; margin: 2px 0; }
+.howto-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--border, #444); }
+.howto-dot.on { background: var(--accent2, #a855f7); width: 22px; border-radius: 6px; }
+.howto-feedback { text-align: center; font-size: 14px; color: var(--text-muted); }
+.howto-feedback a { color: var(--accent2, #a855f7); font-weight: 700; word-break: break-all; }
+.howto-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.howto-actions .btn-primary { min-width: 150px; }
+.howto-hint { text-align: center; font-size: 12px; color: var(--text-muted); }
+@media (min-width: 1200px) {
+  .howto-box { max-width: 760px; padding: 36px; }
+  .howto-emoji { font-size: 84px; }
+  .howto-step-title { font-size: 34px; }
+  .howto-step-text { font-size: 24px; max-width: 640px; }
+  .howto-feedback { font-size: 20px; }
+  .nav-help { font-size: 26px; }
+}
