@@ -10,12 +10,12 @@
     "cards": {
       "approved": {
         ".read": true,
-        ".write": "auth != null && auth.uid === 'wsk7G8rLgAgfcNp7Y5r2a7BJuk13'"
+        ".write": "auth != null && (auth.uid === 'wsk7G8rLgAgfcNp7Y5r2a7BJuk13' || auth.uid === 'nC3eYjdaepZpOVvBUVtCAbIsl9B2')"
       },
       "pending": {
-        ".read": "auth != null && auth.uid === 'wsk7G8rLgAgfcNp7Y5r2a7BJuk13'",
+        ".read": "auth != null && (auth.uid === 'wsk7G8rLgAgfcNp7Y5r2a7BJuk13' || auth.uid === 'nC3eYjdaepZpOVvBUVtCAbIsl9B2')",
         "$id": {
-          ".write": "(auth != null && auth.uid === 'wsk7G8rLgAgfcNp7Y5r2a7BJuk13') || (!data.exists() && newData.exists())",
+          ".write": "(auth != null && (auth.uid === 'wsk7G8rLgAgfcNp7Y5r2a7BJuk13' || auth.uid === 'nC3eYjdaepZpOVvBUVtCAbIsl9B2')) || (!data.exists() && newData.exists())",
           ".validate": "newData.hasChildren(['game', 'type', 'text', 'category', 'createdAt'])",
           "game": {
             ".validate": "newData.isString() && newData.val().matches(/^(comedy|pantomime|theatre|imitation|riddle)$/)"
@@ -46,7 +46,7 @@
     },
     "content": {
       ".read": true,
-      ".write": "auth != null && auth.uid === 'wsk7G8rLgAgfcNp7Y5r2a7BJuk13'"
+      ".write": "auth != null && (auth.uid === 'wsk7G8rLgAgfcNp7Y5r2a7BJuk13' || auth.uid === 'nC3eYjdaepZpOVvBUVtCAbIsl9B2')"
     }
   }
 }
