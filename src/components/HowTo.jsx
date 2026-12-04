@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { shareApp, rateApp, storeUrl } from '../storeLinks.js'
 
 export const FEEDBACK_EMAIL = 'mcuneytozturkc@gmail.com'
 
@@ -28,11 +29,19 @@ const STEPS = [
 export default function HowTo({ onClose }) {
   const [i, setI] = useState(0)
   const nextRef = useRef(null)
+  const [shareMsg, setShareMsg] = useState('')
   const last = i === STEPS.length - 1
   const s = STEPS[i]
 
   // Her adımda ana düğmeye odaklan: kumandada OK ile ilerlenir
   useEffect(() => { nextRef.current?.focus() }, [i])
+
+  async function onShare() {
+    const r = await shareApp()
+    if (r === 'copied') setShareMsg('Bağlantı kopyalandı')
+    else if (r === 'manual') setShareMsg(storeUrl())
+    else setShareMsg('')
+  }
 
   function onKey(e) {
     if (e.key === 'ArrowRight') { e.preventDefault(); if (!last) setI(i + 1) }
@@ -58,6 +67,13 @@ export default function HowTo({ onClose }) {
             <a href={'mailto:' + FEEDBACK_EMAIL + '?subject=Yusuf%20Show%20geri%20bildirim'}>{FEEDBACK_EMAIL}</a>
           </div>
         )}
+        {last && (
+          <div className="howto-actions howto-app">
+            <button className="btn-secondary" onClick={onShare}>📤 Uygulamayı paylaş</button>
+            <button className="btn-secondary" onClick={rateApp}>⭐ Puanla</button>
+          </div>
+        )}
+        {last && shareMsg && <div className="howto-feedback howto-sharemsg">{shareMsg}</div>}
         <div className="howto-actions">
           {i > 0 && <button className="btn-secondary" onClick={() => setI(i - 1)}>← Geri</button>}
           <button ref={nextRef} className="btn-primary" onClick={() => (last ? onClose() : setI(i + 1))}>

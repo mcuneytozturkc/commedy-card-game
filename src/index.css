@@ -767,3 +767,6 @@ input:focus-visible {
   .howto-feedback { font-size: 20px; }
   .nav-help { font-size: 26px; }
 }
+
+.howto-app .btn-secondary { flex: 1 1 140px; }
+.howto-sharemsg { color: #4ade80; font-weight: 700; word-break: break-all; }

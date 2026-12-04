@@ -140,3 +140,23 @@ function cleanupOldSessions(db, maxAgeMs) {
     });
   }).catch(() => 0);
 }
+
+// ── Uygulamayı paylaş / puanla (Google Play bağlantısı: config.js → YS_STORE_URL) ──
+function ysShareApp() {
+  const url = window.YS_STORE_URL || '';
+  const text = 'Yusuf Show — arkadaşlarla telefonlardan oynanan komedi kart oyunu';
+  const say = (m) => { document.querySelectorAll('.app-actions .ok').forEach((el) => { el.textContent = m; setTimeout(() => { el.textContent = ''; }, 3000); }); };
+  const fallback = () => {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(() => say('Bağlantı kopyalandı'), () => window.prompt('Bağlantıyı kopyala:', url));
+    } else window.prompt('Bağlantıyı kopyala:', url);
+  };
+  if (navigator.share) {
+    navigator.share({ title: 'Yusuf Show', text, url }).catch((e) => { if (!e || e.name !== 'AbortError') fallback(); });
+  } else fallback();
+}
+function ysRateApp() { window.open(window.YS_STORE_URL || '', '_blank', 'noopener'); }
+// Mağaza henüz yayında değilse (YS_STORE_LIVE false) paylaş/puanla satırlarını gizle
+document.addEventListener('DOMContentLoaded', () => {
+  if (!window.YS_STORE_LIVE) document.querySelectorAll('.app-actions').forEach((el) => { el.style.display = 'none'; });
+});
