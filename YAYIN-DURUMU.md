@@ -3,7 +3,7 @@
 > Canlı ortamın tek doğru kaynağı. **Her deploy'dan sonra güncelle.**
 > İşaretler: ✅ doğrulandı · ❓ doğrulanmadı
 
-**Son güncelleme:** 2026-11-23
+**Son güncelleme:** 2026-12-12
 
 ## Özet
 
@@ -11,12 +11,12 @@
 |---|---|
 | Web | https://commedy-card-game.onrender.com — Render (ücretsiz katman; boşta uyuyabilir ❓) |
 | Çok oyunculu | Firebase Realtime Database (Logo Bilmece oturumları) |
-| Android | Paket `com.yusufshow.app` ✅ · `versionCode 1` / `1.0` · Google Play **kapalı test** |
+| Android | Paket `com.yusufshow.app` ✅ · Google Play'de **herkese açık yayında** ✅ ([mağaza sayfası](https://play.google.com/store/apps/details?id=com.yusufshow.app), 2026-12-12) · Üretimde `3` / `1.0.2`, 1 ülke ✅ · `build.gradle`: `4` / `1.0.3` (üretimde değil) · Android TV onayı ❓ |
 | Yayın dalı | `main` (Render push'ta deploy eder ❓) |
 
 ## Plan (karar verildi)
 
-Kapalı test bitip üretim erişimi alınana kadar **Render'da kalıyor**. Sonra: Railway'e taşı → kendi alan adı → `public/config.js` içindeki `window.YS_PUBLIC_BASE_URL`'yi yeni adrese çevir → bu değişiklik **ilk üretim güncellemesiyle** (yeni APK) birlikte çıksın. Telefonlar QR ile bu adrese bağlandığı için adres değişikliği APK'yı da etkiler.
+Üretim yayını gerçekleşti; sıradaki adım taşıma: Railway'e taşı → kendi alan adı → `public/config.js` içindeki `window.YS_PUBLIC_BASE_URL`'yi yeni adrese çevir → bu değişiklik **ilk üretim güncellemesiyle** (yeni APK) birlikte çıksın. Telefonlar QR ile bu adrese bağlandığı için adres değişikliği APK'yı da etkiler.
 
 ## Notlar
 
@@ -26,7 +26,10 @@ Kapalı test bitip üretim erişimi alınana kadar **Render'da kalıyor**. Sonra
 
 ## Açık konular
 
-- [ ] Kapalı test → üretim erişimi.
+- [x] Kapalı test → üretim yayını (Play Console gönderim 5: 6 Aralık 2026 gönderildi, 12 Aralık 14:23 yayınlandı).
+- [ ] `YS_STORE_LIVE = true` yap ve siteyi yeniden yayınla (aşağıda).
+- [ ] `android/app/build.gradle` ve `.gitignore` değişikliklerini commit et.
+- [ ] Android TV: form faktörü eklendi, görseller yüklendi (`design/play-tv/`), Üretim kanalı artık Android TV'yi kapsıyor (3 / 1.0.2) ✅ (2026-12-12). Değişiklikler 2026-12-12'de incelemeye gönderildi. Kalan: TV inceleme onayını ve TV'deki Play Store'da görünmesini doğrula.
 - [ ] Railway + alan adı taşıması (yukarıdaki plan).
 
 ## Play'de herkese açık yayına girince
