@@ -770,3 +770,5 @@ input:focus-visible {
 
 .howto-app .btn-secondary { flex: 1 1 140px; }
 .howto-sharemsg { color: #4ade80; font-weight: 700; word-break: break-all; }
+
+.guess-text.masked { letter-spacing: 4px; color: var(--text-muted); }

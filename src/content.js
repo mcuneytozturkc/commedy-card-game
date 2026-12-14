@@ -26,7 +26,7 @@ function normalize(raw) {
   if (qs.length) out.oknokQuestions = qs
   const tox = toList(raw?.oknok?.toxicity).filter(t => t && typeof t.max === 'number' && t.title).sort((a, b) => a.max - b.max)
   if (tox.length) out.toxicity = tox
-  const okLogo = l => l && l.name && l.domain
+  const okLogo = l => l && l.name && (l.domain || l.img)   // img: admin'den yüklenen görsel (data URL)
   const big = toList(raw?.logos?.big).filter(okLogo)
   const small = toList(raw?.logos?.small).filter(okLogo)
   if (big.length || small.length) {

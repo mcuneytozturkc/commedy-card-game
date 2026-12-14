@@ -285,7 +285,7 @@ export default function LogoQuiz({ onHome, joinCode }) {
     const c = genCode()
     const list = await loadTier(onlineDiff)
     if (!list.length) return
-    const shuffled = shuffle(list).map(l => ({ name: l.name, domain: l.domain, type: l.type }))
+    const shuffled = shuffle(list).map(l => ({ name: l.name, domain: l.domain || '', type: l.type }))
     cleanupOldSessions()
     setMyName(name); setRole('host'); setCode(c)
     set(ref(db, 'sessions/' + c), {
@@ -485,7 +485,8 @@ export default function LogoQuiz({ onHome, joinCode }) {
                   <span className="guess-player">{p}</span>
                   {sent ? (
                     <>
-                      <span className="guess-text">{g.text}</span>
+                      {/* Tahmin, sunucu "Logoyu Göster" diyene kadar yıldızlı kalır */}
+                      <span className={'guess-text' + (revealed2 ? '' : ' masked')}>{revealed2 ? g.text : '*****'}</span>
                       {revealed2 && (
                         <div className="mark-btns">
                           <button className="mk-btn mk-ok" onClick={() => hostMark(p, true)}>✅</button>
