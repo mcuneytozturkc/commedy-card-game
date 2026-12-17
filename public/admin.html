@@ -319,6 +319,19 @@ function ccBuild() {
     <div id="cc-list"></div>`;
   cc.built = true;
 }
+// Logo önizlemesi: yüklenen görsel varsa o, yoksa Brandfetch (önce symbol, olmazsa icon); hiçbiri yoksa uyarı
+function ccThumb(r) {
+  if (r.img) return `<img src="${r.img}" class="lgthumb" style="float:right" alt="logo">`;
+  if (!r.domain) return '';
+  const id = window.YS_BRANDFETCH_CLIENT_ID || '';
+  if (!id) return '';
+  const u = t => `https://cdn.brandfetch.io/domain/${encodeURIComponent(r.domain)}/w/200/h/200/fallback/404/type/${t}?c=${encodeURIComponent(id)}`;
+  return `<img src="${u('symbol')}" class="lgthumb" style="float:right" alt="logo" data-icon="${u('icon')}" onerror="ccThumbErr(this)">`;
+}
+function ccThumbErr(im) {
+  if (im.dataset.icon) { const n = im.dataset.icon; im.dataset.icon = ''; im.src = n; return; }
+  im.outerHTML = '<span class="badge red" style="float:right" title="Brandfetch bu alan adı için logo bulamadı (oyunda elenir) — görsel yükleyebilirsin">logo bulunamadı</span>';
+}
 function ccRenderAdd() {
   const c = COLLS[cc.key];
   $('cc-add').innerHTML = `<div class="warnbox" style="margin:0"><b>Yeni ekle</b><div style="margin-top:.6rem">${c.fields.map(f => ccFieldHtml(f, '', '', `id="cc-new-${f[0]}"`)).join('')}${c.img ? `<div style="margin:.2rem 0 .8rem"><label style="font-size:.85rem;color:var(--muted)">🖼️ Logo görseli (JPEG / PNG, isteğe bağlı) — yüklenirse Brandfetch yerine bu kullanılır</label><br><input type="file" id="cc-new-file" accept="image/png,image/jpeg" onchange="ccPickNew(this)"><div id="cc-new-prev" style="margin-top:.4rem"></div></div>` : ''}</div><button class="btn ok" onclick="ccAdd(this)">➕ Ekle</button></div>`;
@@ -350,7 +363,7 @@ function ccList() {
   if (!rows.length) { $('cc-list').innerHTML = '<div class="empty">Kayıt yok.</div>'; return; }
   $('cc-list').innerHTML = rows.slice(0, 150).map(([id, r]) => cc.editId === id
     ? `<div class="item"><div class="meta"><span class="badge">düzenleniyor</span></div>${c.fields.map(f => ccFieldHtml(f, cc.draft[f[0]], `cc.draft['${f[0]}']=this.value`, '')).join('')}${c.img ? `<div style="margin-bottom:.6rem">${cc.draft.img ? `<img src="${cc.draft.img}" class="lgthumb"> ` : ''}<input type="file" accept="image/png,image/jpeg" onchange="ccDraftImg(this)"></div>` : ''}<div class="actions"><button class="btn" onclick="ccSave('${id}', this)">Kaydet</button><button class="btn ghost" onclick="cc.editId=null;ccList()">Vazgeç</button></div></div>`
-    : `<div class="item">${c.img && r.img ? `<img src="${r.img}" class="lgthumb" style="float:right">` : ''}<div class="txt">${esc(c.title(r))}</div><div class="meta" style="margin:.3rem 0 0">${esc(c.sub(r) || '')}${c.img && r.img ? ' <span class="badge ok">🖼️ yüklenen görsel</span>' : ''}</div><div class="actions"><button class="btn ghost" onclick="ccEdit('${id}')">✏️ Düzenle</button>${c.img ? `<label class="btn ghost" style="cursor:pointer;display:inline-block"><span class="lbl">🖼️ Logoyu değiştir</span><input type="file" accept="image/png,image/jpeg" style="display:none" onchange="ccReplaceImg('${id}', this)"></label>${r.img ? `<button class="btn ghost" onclick="ccRemoveImg('${id}', this)">Görseli kaldır</button>` : ''}` : ''}<button class="btn no" onclick="ccDel('${id}', this)">🗑️ Sil</button></div></div>`).join('')
+    : `<div class="item">${c.img ? ccThumb(r) : ''}<div class="txt">${esc(c.title(r))}</div><div class="meta" style="margin:.3rem 0 0">${esc(c.sub(r) || '')}${c.img && r.img ? ' <span class="badge ok">🖼️ yüklenen görsel</span>' : ''}</div><div class="actions"><button class="btn ghost" onclick="ccEdit('${id}')">✏️ Düzenle</button>${c.img ? `<label class="btn ghost" style="cursor:pointer;display:inline-block"><span class="lbl">🖼️ Logoyu değiştir</span><input type="file" accept="image/png,image/jpeg" style="display:none" onchange="ccReplaceImg('${id}', this)"></label>${r.img ? `<button class="btn ghost" onclick="ccRemoveImg('${id}', this)">Görseli kaldır</button>` : ''}` : ''}<button class="btn no" onclick="ccDel('${id}', this)">🗑️ Sil</button></div></div>`).join('')
     + (rows.length > 150 ? `<div class="empty">İlk 150 kayıt gösteriliyor — aramayı daralt.</div>` : '');
 }
 function ccClean(rec) {
