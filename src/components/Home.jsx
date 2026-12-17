@@ -4,7 +4,7 @@ import { GAMES } from '../data/games.js'
 import { openPage } from '../publicUrl.js'
 import HowTo from './HowTo.jsx'
 
-export default function Home({ onOpenGame, onOpenLogoQuiz, onOpenOkNok, onOpenSubmit }) {
+export default function Home({ onOpenGame, onOpenLogoQuiz, onOpenOkNok, onOpenPlaylist, onOpenSubmit }) {
   const cardRefs = useRef([])
   const plusRef = useRef(null)
   const helpRef = useRef(null)
@@ -70,6 +70,14 @@ export default function Home({ onOpenGame, onOpenLogoQuiz, onOpenOkNok, onOpenSu
       emoji: '💑',
       name: 'Ok mu Nok mu?',
       desc: 'Hmm...',
+    },
+    {
+      id: '__playlist__',
+      handler: onOpenPlaylist,
+      borderColor: '#f59e0b44',
+      emoji: '🎬',
+      name: 'Playlist',
+      desc: 'Logo, bayrak, emoji ve doğru-yanlış — tek listede yarış!',
     },
   ]
 

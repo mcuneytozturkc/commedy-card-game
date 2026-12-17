@@ -19,7 +19,7 @@ export function openPage(name) {
 }
 
 // Telefonların QR ile oturuma katılma adresi: sayfa gerçek bir adresten (ör. yerel ağ IP'si) açıldıysa o,
-// localhost / APK ise config.js'teki yayın adresi kullanılır. param: 'logo' | 'oknok'
+// localhost / APK ise config.js'teki yayın adresi kullanılır. param: 'logo' | 'oknok' | 'pl'
 function joinUrl(param, code) {
   const { protocol, hostname, origin } = window.location
   const isLocal = protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(hostname)
@@ -28,3 +28,4 @@ function joinUrl(param, code) {
 }
 export const logoJoinUrl  = (code) => joinUrl('logo', code)
 export const oknokJoinUrl = (code) => joinUrl('oknok', code)
+export const playlistJoinUrl = (code) => joinUrl('pl', code)

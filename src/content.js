@@ -6,6 +6,7 @@ import { db } from './firebase.js'
 import { OKNOK_QUESTIONS, TOXICITY } from './data/oknok.js'
 import { LQ_LOGOS } from './data/logos.js'
 import { GAMES } from './data/games.js'
+import { TRUE_FALSE, EMOJI_COUNTRY } from './data/quiz.js'
 
 const CACHE_KEY = 'ys_content_v1'
 const fallback = {
@@ -13,6 +14,8 @@ const fallback = {
   oknokQuestions: OKNOK_QUESTIONS,
   toxicity: TOXICITY,
   logos: LQ_LOGOS,
+  tf: TRUE_FALSE,
+  emoji: EMOJI_COUNTRY,
 }
 
 const toList = (o) => (o ? Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, v]) => v) : [])
@@ -32,6 +35,14 @@ function normalize(raw) {
   if (big.length || small.length) {
     out.logos = { big: big.length ? big : fallback.logos.big, small: small.length ? small : fallback.logos.small }
   }
+  // Playlist soruları: gömülü liste + admin panelinden eklenenler (admin eklediğini gömülünün üstüne ekler)
+  const optNum = (v, lo, hi) => (typeof v === 'number' && v >= lo && v <= hi ? v : undefined)
+  const tf = toList(raw?.quiz?.tf).filter(q => q && typeof q.text === 'string' && q.text.trim() && (q.answer === 'doğru' || q.answer === 'yanlış' || typeof q.answer === 'boolean'))
+    .map(q => ({ text: q.text, answer: q.answer === true || q.answer === 'doğru', points: optNum(q.points, 1, 100), duration: optNum(q.duration, 5, 300) }))
+  if (tf.length) out.tf = [...fallback.tf, ...tf]
+  const emo = toList(raw?.quiz?.emoji).filter(q => q && q.emoji && q.answer)
+    .map(q => ({ emoji: String(q.emoji), answer: String(q.answer), alts: String(q.alts || '').split(',').map(x => x.trim()).filter(Boolean), points: optNum(q.points, 1, 100), duration: optNum(q.duration, 5, 300) }))
+  if (emo.length) out.emoji = [...fallback.emoji, ...emo]
   return out
 }
 

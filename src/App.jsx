@@ -5,6 +5,7 @@ import ModeSelect from './components/ModeSelect.jsx'
 import SubmitQr from './components/SubmitQr.jsx'
 import LogoQuiz from './components/LogoQuiz.jsx'
 import OkNok from './components/OkNok.jsx'
+import Playlist from './components/Playlist.jsx'
 import SplashScreen from './components/SplashScreen.jsx'
 import { refreshContent } from './content.js'
 
@@ -22,7 +23,7 @@ export default function App() {
   const [view, setView] = useState(() => {
     try {
       const sp = new URLSearchParams(window.location.search)
-      for (const [param, name] of [['logo', 'logoquiz'], ['oknok', 'oknok']]) {
+      for (const [param, name] of [['logo', 'logoquiz'], ['oknok', 'oknok'], ['pl', 'playlist']]) {
         const code = sp.get(param)
         if (code && /^[A-Za-z0-9]{6}$/.test(code)) {
           window.history.replaceState(null, '', window.location.pathname)
@@ -79,6 +80,9 @@ export default function App() {
   if (view.name === 'oknok') {
     return <OkNok key={view.joinCode || 'ok'} joinCode={view.joinCode} onHome={goHome} />
   }
+  if (view.name === 'playlist') {
+    return <Playlist key={view.joinCode || 'pl'} joinCode={view.joinCode} onHome={goHome} />
+  }
   if (view.name === 'submitqr') {
     return <SubmitQr onHome={goHome} />
   }
@@ -87,6 +91,7 @@ export default function App() {
       onOpenGame={(gameId) => open({ name: 'modeselect', gameId })}
       onOpenLogoQuiz={() => open({ name: 'logoquiz' })}
       onOpenOkNok={() => open({ name: 'oknok' })}
+      onOpenPlaylist={() => open({ name: 'playlist' })}
       onOpenSubmit={() => open({ name: 'submitqr' })}
     />
   )
