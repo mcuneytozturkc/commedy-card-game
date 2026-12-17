@@ -16,6 +16,8 @@ const fallback = {
   logos: LQ_LOGOS,
   tf: TRUE_FALSE,
   emoji: EMOJI_COUNTRY,
+  clues: [],       // 2 İpucu 1 Bilgi: yalnızca admin panelinden eklenir
+  clueCats: [],
 }
 
 const toList = (o) => (o ? Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, v]) => v) : [])
@@ -43,6 +45,10 @@ function normalize(raw) {
   const emo = toList(raw?.quiz?.emoji).filter(q => q && q.emoji && q.answer)
     .map(q => ({ emoji: String(q.emoji), answer: String(q.answer), alts: String(q.alts || '').split(',').map(x => x.trim()).filter(Boolean), points: optNum(q.points, 1, 100), duration: optNum(q.duration, 5, 300) }))
   if (emo.length) out.emoji = [...fallback.emoji, ...emo]
+  const clues = toList(raw?.quiz?.clues).filter(q => q && q.category && q.clue1 && q.clue2 && q.info)
+    .map(q => ({ category: String(q.category), clue1: String(q.clue1), clue2: String(q.clue2), info: String(q.info), alts: String(q.alts || '').split(',').map(x => x.trim()).filter(Boolean), points: optNum(q.points, 1, 100), duration: optNum(q.duration, 5, 300) }))
+  out.clues = clues
+  out.clueCats = [...new Set([...toList(raw?.quiz?.clueCats).map(c => c && c.name).filter(Boolean), ...clues.map(c => c.category)])]
   return out
 }
 

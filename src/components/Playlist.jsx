@@ -20,9 +20,10 @@ const KINDS = {
   logo:  { emoji: '🏷️', label: 'Logo Bilmece',   prompt: 'Bu hangi marka?',                 qtype: 'text', dur: 20, pts: 10, n: 5 },
   flag:  { emoji: '🏳️', label: 'Bayrak Quiz',     prompt: 'Bu hangi ülkenin bayrağı?',        qtype: 'text', dur: 15, pts: 10, n: 5 },
   emoji: { emoji: '🧩', label: 'Emojiyle Ülke',  prompt: 'Emojiler hangi ülkeyi anlatıyor?', qtype: 'text', dur: 20, pts: 10, n: 5 },
+  clues: { emoji: '💡', label: '2 İpucu 1 Bilgi', prompt: 'İki ipucundan 3. bilgiyi bul',     qtype: 'text', dur: 30, pts: 10, n: 5 },
   tf:    { emoji: '✅', label: 'Doğru / Yanlış', prompt: 'Bu bilgi doğru mu, yanlış mı?',     qtype: 'tf',   dur: 15, pts: 10, n: 8 },
 }
-const DEFAULT_ROUNDS = ['logo', 'flag', 'emoji', 'tf'].map(k => ({ kind: k, on: true, n: KINDS[k].n, dur: KINDS[k].dur, pts: KINDS[k].pts, diff: 'kolay' }))
+const DEFAULT_ROUNDS = ['logo', 'flag', 'emoji', 'clues', 'tf'].map(k => ({ uid: k, cat: '', kind: k, on: k !== 'clues', n: KINDS[k].n, dur: KINDS[k].dur, pts: KINDS[k].pts, diff: 'kolay' }))
 const DIFFS = { kolay: '😊 Kolay', orta: '😤 Orta', zor: '🔥 Zor' }
 const HOST_KEY = 'ys_pl_host'
 const ME_KEY = 'ys_pl_me'
@@ -135,6 +136,10 @@ export default function Playlist({ onHome, joinCode }) {
         shuffle(FLAGS).slice(0, r.n).forEach(f => out.push({ ...base, ...dflt(f), flag: f.iso, answer: f.name, accept: [f.name, ...(f.alts || [])] }))
       } else if (r.kind === 'emoji') {
         shuffle(content.emoji).slice(0, r.n).forEach(e => out.push({ ...base, ...dflt(e), emoji: e.emoji, answer: e.answer, accept: [e.answer, ...(e.alts || [])] }))
+      } else if (r.kind === 'clues') {
+        const pool = content.clues.filter(c => !r.cat || c.category === r.cat)
+        if (!pool.length) { setErr('2 İpucu 1 Bilgi için seçili kategoride soru yok (admin panelinden ekle).'); return null }
+        shuffle(pool).slice(0, r.n).forEach(c => out.push({ ...base, ...dflt(c), clue1: c.clue1, clue2: c.clue2, category: c.category, answer: c.info, accept: [c.info, ...(c.alts || [])] }))
       } else if (r.kind === 'tf') {
         shuffle(content.tf).slice(0, r.n).forEach(t => out.push({ ...base, ...dflt(t), text: t.text, tfAnswer: t.answer, answer: t.answer ? 'DOĞRU' : 'YANLIŞ' }))
       }
@@ -166,7 +171,7 @@ export default function Playlist({ onHome, joinCode }) {
   function showQuestion(i) {
     const k = questions[i]
     return update(sessionRef.current, {
-      qi: i, phase: 'answering', qtype: k.qtype, roundTitle: KINDS[k.kind].emoji + ' ' + KINDS[k.kind].label,
+      qi: i, phase: 'answering', qtype: k.qtype, roundTitle: KINDS[k.kind].emoji + ' ' + KINDS[k.kind].label + (k.category ? ' · ' + k.category : ''),
       points: k.points, duration: k.duration, endsAt: nowMs() + k.duration * 1000, pausedLeft: null, answers: null, reveal: null,
     })
   }
@@ -202,6 +207,12 @@ export default function Playlist({ onHome, joinCode }) {
       await Promise.all(Object.keys(ok).filter(p => ok[p]).map(p =>
         runTransaction(ref(db, 'sessions/' + code + '/players/' + p + '/score'), s => (s || 0) + (data.points || 0))))
     }
+    if (i + 1 >= questions.length) return hostEnd()
+    showQuestion(i + 1)
+  }
+  // Cevabı göstermeden sıradaki soruya geç (puan işlenmez)
+  function hostSkip() {
+    const i = data.qi
     if (i + 1 >= questions.length) return hostEnd()
     showQuestion(i + 1)
   }
@@ -276,7 +287,7 @@ export default function Playlist({ onHome, joinCode }) {
               <h3>🎤 Playlist kur</h3>
               <p>Oyunları ve sırasını seç. Süre ve puan, sorunun kendi değeri yoksa buradaki varsayılandır.</p>
               {rounds.map((r, i) => (
-                <div className="pl-round" key={r.kind}>
+                <div className="pl-round" key={r.uid}>
                   <label className="pl-round-head">
                     <input type="checkbox" checked={r.on} onChange={e => setRounds(rs => rs.map((x, j) => j === i ? { ...x, on: e.target.checked } : x))} />
                     <span>{KINDS[r.kind].emoji} {KINDS[r.kind].label}</span>
@@ -290,6 +301,15 @@ export default function Playlist({ onHome, joinCode }) {
                       <label>Soru<input type="number" min="1" max="30" value={r.n} onChange={e => setRounds(rs => rs.map((x, j) => j === i ? { ...x, n: Math.max(1, Math.min(30, +e.target.value || 1)) } : x))} /></label>
                       <label>Süre (sn)<input type="number" min="5" max="300" value={r.dur} onChange={e => setRounds(rs => rs.map((x, j) => j === i ? { ...x, dur: Math.max(5, Math.min(300, +e.target.value || 5)) } : x))} /></label>
                       <label>Puan<input type="number" min="1" max="100" value={r.pts} onChange={e => setRounds(rs => rs.map((x, j) => j === i ? { ...x, pts: Math.max(1, Math.min(100, +e.target.value || 1)) } : x))} /></label>
+                      {r.kind === 'clues' && (
+                        <label>Kategori<select value={r.cat} onChange={e => setRounds(rs => rs.map((x, j) => j === i ? { ...x, cat: e.target.value } : x))} style={{ width: 150 }}>
+                          <option value="">Karışık</option>
+                          {getContent().clueCats.map(c => <option key={c} value={c}>{c} ({getContent().clues.filter(q => q.category === c).length})</option>)}
+                        </select></label>
+                      )}
+                      {r.kind === 'clues' && rounds.filter(x => x.kind === 'clues').length > 1 && (
+                        <button className="mk-btn" title="Bu turu kaldır" onClick={() => setRounds(rs => rs.filter((_, j) => j !== i))}>✕</button>
+                      )}
                       {r.kind === 'logo' && (
                         <label>Seviye<select value={r.diff} onChange={e => setRounds(rs => rs.map((x, j) => j === i ? { ...x, diff: e.target.value } : x))}>
                           {Object.keys(DIFFS).map(d => <option key={d} value={d}>{DIFFS[d]}</option>)}
@@ -299,6 +319,8 @@ export default function Playlist({ onHome, joinCode }) {
                   )}
                 </div>
               ))}
+              {!getContent().clues.length && <div className="lq-info" style={{ fontSize: 12 }}>💡 2 İpucu 1 Bilgi için admin panelinden kategori ve soru eklemelisin.</div>}
+              <button className="lq-btn lq-btn-outline" style={{ marginBottom: 10 }} onClick={() => setRounds(rs => [...rs, { uid: 'clues' + Date.now(), cat: '', kind: 'clues', on: true, n: KINDS.clues.n, dur: KINDS.clues.dur, pts: KINDS.clues.pts, diff: 'kolay' }])}>➕ Başka bir 2 İpucu 1 Bilgi turu ekle (farklı kategori)</button>
               <input className="lq-input" placeholder="Sunucu adın" value={hostName} onChange={e => setHostName(e.target.value)} />
               <button className="lq-btn lq-btn-primary" onClick={createSession} disabled={busy}>{busy ? 'Liste hazırlanıyor…' : 'Oturum Oluştur'}</button>
             </div>
@@ -415,10 +437,17 @@ export default function Playlist({ onHome, joinCode }) {
               {k.kind === 'flag' && <img src={`https://flagcdn.com/w640/${k.flag}.png`} alt="bayrak" style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 8 }} />}
               {k.kind === 'emoji' && <div className="pl-emoji">{k.emoji}</div>}
               {k.kind === 'tf' && <div className="pl-text">{k.text}</div>}
+              {k.kind === 'clues' && (
+                <div className="pl-clues">
+                  <div className="pl-clue"><b>1. İpucu</b>{k.clue1}</div>
+                  <div className="pl-clue"><b>2. İpucu</b>{k.clue2}</div>
+                  <div className={'pl-clue pl-info' + (revealed ? ' open' : '')}><b>3. Bilgi</b>{revealed ? k.answer : '? ? ?'}</div>
+                </div>
+              )}
             </div>
           )}
           <div style={{ textAlign: 'center', color: 'var(--text-muted)', marginBottom: 12, fontSize: 15 }}>
-            {k ? KINDS[k.kind].prompt : ''}{revealed && k ? <div className="pl-answer">Doğru cevap: <b>{data.reveal?.answer}</b></div> : null}
+            {k ? KINDS[k.kind].prompt : ''}{revealed && k ? <div className="pl-answer">{k.kind === 'clues' ? 'Bilgi' : 'Doğru cevap'}: <b>{data.reveal?.answer}</b></div> : null}
           </div>
 
           <div className="guesses-box">
@@ -468,6 +497,7 @@ export default function Playlist({ onHome, joinCode }) {
                 <button className="lq-btn lq-btn-outline" style={{ flex: '0 0 auto', width: 'auto' }} onClick={() => hostAddTime(10)}>+10 sn</button>
                 <button className="lq-btn lq-btn-outline" style={{ flex: '0 0 auto', width: 'auto' }} onClick={() => hostPoints(-5)}>Puan −5</button>
                 <button className="lq-btn lq-btn-outline" style={{ flex: '0 0 auto', width: 'auto' }} onClick={() => hostPoints(5)}>Puan +5</button>
+                <button className="lq-btn lq-btn-outline" style={{ flex: '0 0 auto', width: 'auto' }} onClick={hostSkip}>Geç →</button>
                 <button className="lq-btn lq-btn-primary" onClick={hostReveal} autoFocus={timeUp}>🔍 Cevabı Göster</button>
               </>
             )}
@@ -502,7 +532,7 @@ export default function Playlist({ onHome, joinCode }) {
         </div>
         {!revealed && data?.qtype === 'text' && (
           <div className="lq-guess-row">
-            <input className="lq-guess-input" placeholder="Cevabın…" value={mine ? mine.v : textInput} disabled={!canAnswer}
+            <input className="lq-guess-input" placeholder={data?.roundTitle?.includes('İpucu') ? '3. bilgiyi yaz…' : 'Cevabın…'} value={mine ? mine.v : textInput} disabled={!canAnswer}
               onChange={e => setTextInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && canAnswer) { sendAnswer(textInput.trim()); setTextInput('') } }} />
             <button className="lq-btn lq-btn-primary" style={{ width: 'auto', padding: '13px 22px' }} disabled={!canAnswer || !textInput.trim()}
               onClick={() => { sendAnswer(textInput.trim()); setTextInput('') }}>Gönder</button>
