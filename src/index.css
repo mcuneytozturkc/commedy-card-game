@@ -807,3 +807,15 @@ input:focus-visible {
 .pl-clue b { display:block; font-size:11px; letter-spacing:1px; text-transform:uppercase; color:var(--text-muted); margin-bottom:3px; }
 .pl-info { color:var(--text-muted); text-align:center; letter-spacing:6px; }
 .pl-info.open { color:#86efac; letter-spacing:0; }
+
+/* Playlist TV ayar satırları */
+.pl-setup { max-width: 560px; }
+.pl-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; border-radius:12px; background:var(--surface); border:2px solid transparent; margin:6px 0; cursor:pointer; outline:none; }
+.pl-row:focus, .pl-row:focus-visible { border-color:var(--accent2); background:rgba(124,58,237,.18); box-shadow:0 0 0 3px rgba(168,85,247,.25); }
+.pl-row-label { font-weight:800; font-size:15px; display:flex; flex-direction:column; }
+.pl-row-label small { font-weight:600; font-size:11px; color:var(--text-muted); }
+.pl-row-val { display:flex; align-items:center; gap:10px; font-size:16px; white-space:nowrap; }
+.pl-arrow { width:30px; height:30px; border-radius:50%; border:none; background:var(--surface2); color:var(--text); font-size:12px; cursor:pointer; }
+.pl-round { background:rgba(255,255,255,.03); border-radius:14px; padding:4px 8px 8px; margin-bottom:10px; }
+.lq-btn:focus-visible, .mk-btn:focus-visible, .pl-adj:focus-visible, .pl-tf-btn:focus-visible { outline:3px solid var(--accent2); outline-offset:2px; }
+@media (min-width: 1200px) { .pl-row { padding:16px 18px; } .pl-row-label { font-size:18px; } .pl-row-val { font-size:20px; } .pl-setup { max-width: 680px; } }

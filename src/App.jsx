@@ -81,7 +81,7 @@ export default function App() {
     return <OkNok key={view.joinCode || 'ok'} joinCode={view.joinCode} onHome={goHome} />
   }
   if (view.name === 'playlist') {
-    return <Playlist key={view.joinCode || 'pl'} joinCode={view.joinCode} onHome={goHome} />
+    return <Playlist key={(view.joinCode || 'pl') + (view.only || '')} joinCode={view.joinCode} only={view.only} onHome={goHome} />
   }
   if (view.name === 'submitqr') {
     return <SubmitQr onHome={goHome} />
@@ -91,7 +91,7 @@ export default function App() {
       onOpenGame={(gameId) => open({ name: 'modeselect', gameId })}
       onOpenLogoQuiz={() => open({ name: 'logoquiz' })}
       onOpenOkNok={() => open({ name: 'oknok' })}
-      onOpenPlaylist={() => open({ name: 'playlist' })}
+      onOpenPlaylist={(only) => open({ name: 'playlist', only })}
       onOpenSubmit={() => open({ name: 'submitqr' })}
     />
   )

@@ -58,7 +58,48 @@ function useTick(active) {
   }, [active])
 }
 
-export default function Playlist({ onHome, joinCode }) {
+// TV kumandası: Yukarı/Aşağı odağı sıradaki öğeye taşır; eylem satırlarındaki düğmeler arasında Sol/Sağ gezer
+function navKeys(e) {
+  const k = e.key
+  if (k !== 'ArrowUp' && k !== 'ArrowDown' && k !== 'ArrowLeft' && k !== 'ArrowRight') return
+  const t = e.target
+  if (t.closest && t.closest('[data-stepper]') && (k === 'ArrowLeft' || k === 'ArrowRight')) return   // satır kendi işler
+  if (t.tagName === 'INPUT' && (k === 'ArrowLeft' || k === 'ArrowRight')) return
+  const root = e.currentTarget
+  let list
+  if (k === 'ArrowLeft' || k === 'ArrowRight') {
+    const row = t.closest && t.closest('.lq-action-row'); if (!row) return
+    list = [...row.querySelectorAll('button:not(:disabled)')]
+  } else list = [...root.querySelectorAll('[data-nav], button:not(:disabled):not(.pl-arrow), .lq-guess-input:not(:disabled), .lq-code-input, .lq-input')]
+  const i = list.indexOf(t.closest('[data-nav]') || t)
+  if (i < 0) return
+  const n = list[i + (k === 'ArrowUp' || k === 'ArrowLeft' ? -1 : 1)]
+  if (n) { e.preventDefault(); n.focus() }
+}
+
+// Ayar satırı: Sol/Sağ değeri değiştirir, Tamam/Enter eylemi çalıştırır; fareyle de ◀ ▶ tıklanabilir
+function SetRow({ label, value, onLeft, onRight, onEnter, hint, autoFocus }) {
+  const act = (fn) => (ev) => { ev.stopPropagation(); fn && fn() }
+  return (
+    <div className="pl-row" tabIndex={0} data-nav data-stepper autoFocus={autoFocus}
+      onKeyDown={e => {
+        if (e.key === 'ArrowLeft' && onLeft) { e.preventDefault(); onLeft() }
+        else if (e.key === 'ArrowRight' && onRight) { e.preventDefault(); onRight() }
+        else if ((e.key === 'Enter' || e.key === ' ') && onEnter) { e.preventDefault(); onEnter() }
+      }}
+      onClick={() => onEnter && onEnter()}>
+      <span className="pl-row-label">{label}{hint && <small>{hint}</small>}</span>
+      <span className="pl-row-val">
+        {onLeft && <button className="pl-arrow" tabIndex={-1} onClick={act(onLeft)}>◀</button>}
+        <b>{value}</b>
+        {onRight && <button className="pl-arrow" tabIndex={-1} onClick={act(onRight)}>▶</button>}
+      </span>
+    </div>
+  )
+}
+
+export default function Playlist({ onHome, joinCode, only }) {
+  const title = only ? KINDS[only].emoji + ' ' + KINDS[only].label : '🎬 Playlist'
   const nowMs = useServerClock()
   const [mode, setMode] = useState(joinCode ? 'join' : null) // null | 'host' | 'join'
   const [role, setRole] = useState(null)
@@ -68,9 +109,8 @@ export default function Playlist({ onHome, joinCode }) {
   const [data, setData] = useState(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
-  const [rounds, setRounds] = useState(DEFAULT_ROUNDS)
-  const [hostName, setHostName] = useState('')
-  const [questions, setQuestions] = useState([])   // yalnızca sunucuda
+  const [rounds, setRounds] = useState(() => only ? [{ uid: only, cat: '', kind: only, on: true, n: KINDS[only].n, dur: KINDS[only].dur, pts: KINDS[only].pts, diff: 'kolay' }] : DEFAULT_ROUNDS)
+    const [questions, setQuestions] = useState([])   // yalnızca sunucuda
   const [joinCodeInput, setJoinCodeInput] = useState(joinCode || (readJson(ME_KEY)?.code) || '')
   const [joinNameInput, setJoinNameInput] = useState(() => (readJson(ME_KEY)?.name) || '')
   const [textInput, setTextInput] = useState('')
@@ -80,6 +120,12 @@ export default function Playlist({ onHome, joinCode }) {
   const appliedRef = useRef(-1)   // puanı işlenen son soru
 
   useEffect(() => { refreshContent() }, [])
+  // TV: kurulum ekranı açılınca ilk satıra odaklan
+  useEffect(() => {
+    if (mode !== 'host' || joined) return
+    const t = setTimeout(() => document.querySelector('.pl-setup [data-nav]')?.focus(), 60)
+    return () => clearTimeout(t)
+  }, [mode, joined])
   useEffect(() => () => { if (unsubRef.current) unsubRef.current() }, [])
 
   // Yarım kalan sunucu oturumu var mı?
@@ -154,7 +200,7 @@ export default function Playlist({ onHome, joinCode }) {
     const list = await buildPlaylist()
     setBusy(false)
     if (!list) return
-    const c = genCode(), name = hostName.trim() || 'Sunucu'
+    const c = genCode(), name = 'Sunucu'
     cleanupOldSessions()
     setQuestions(list); setMyName(name); setRole('host'); setCode(c)
     writeJson(HOST_KEY, { code: c, host: name, questions: list })
@@ -246,7 +292,7 @@ export default function Playlist({ onHome, joinCode }) {
   const nav = (
     <Navbar
       onHome={() => { leave(); onHome() }}
-      center={joined ? <div className="nav-game-badge">🎬 Playlist{data?.total && data?.status === 'play' ? ` — ${(data.qi || 0) + 1}/${data.total}` : ''}</div> : null}
+      center={joined ? <div className="nav-game-badge">{title}{data?.total && data?.status === 'play' ? ` — ${(data.qi || 0) + 1}/${data.total}` : ''}</div> : null}
       right={joined ? <button className="nav-btn" onClick={leave}>Çık</button> : null}
     />
   )
@@ -256,13 +302,13 @@ export default function Playlist({ onHome, joinCode }) {
     return (
       <>
         {nav}
-        <div className="screen screen-lq">
+        <div className="screen screen-lq" onKeyDown={navKeys}>
           {err && <div className="lq-err">{err}</div>}
           {!mode && (
             <div className="lq-mode-card">
-              <div style={{ fontSize: 56, marginBottom: 4 }}>🎬</div>
-              <h2 style={{ fontSize: 24, fontWeight: 900, marginBottom: 6 }}>Playlist</h2>
-              <p style={{ color: 'var(--text-muted)', fontSize: 14, marginBottom: 24, textAlign: 'center' }}>Birden çok oyun tek listede, tek kodla.</p>
+              <div style={{ fontSize: 56, marginBottom: 4 }}>{only ? KINDS[only].emoji : '🎬'}</div>
+              <h2 style={{ fontSize: 24, fontWeight: 900, marginBottom: 6 }}>{only ? KINDS[only].label : 'Playlist'}</h2>
+              <p style={{ color: 'var(--text-muted)', fontSize: 14, marginBottom: 24, textAlign: 'center' }}>{only ? 'Telefonlardan yarış — sunucu ol ya da katıl.' : 'Birden çok oyun tek listede, tek kodla.'}</p>
               <div className="lq-mode-options">
                 {resume && (
                   <button className="lq-mode-btn" onClick={resumeHost}>
@@ -282,49 +328,44 @@ export default function Playlist({ onHome, joinCode }) {
             </div>
           )}
 
-          {mode === 'host' && (
-            <div className="lq-card" style={{ maxWidth: 560 }}>
-              <h3>🎤 Playlist kur</h3>
-              <p>Oyunları ve sırasını seç. Süre ve puan, sorunun kendi değeri yoksa buradaki varsayılandır.</p>
-              {rounds.map((r, i) => (
-                <div className="pl-round" key={r.uid}>
-                  <label className="pl-round-head">
-                    <input type="checkbox" checked={r.on} onChange={e => setRounds(rs => rs.map((x, j) => j === i ? { ...x, on: e.target.checked } : x))} />
-                    <span>{KINDS[r.kind].emoji} {KINDS[r.kind].label}</span>
-                    <span className="pl-round-move">
-                      <button className="mk-btn" disabled={i === 0} onClick={() => setRounds(rs => { const a = [...rs];[a[i - 1], a[i]] = [a[i], a[i - 1]]; return a })}>▲</button>
-                      <button className="mk-btn" disabled={i === rounds.length - 1} onClick={() => setRounds(rs => { const a = [...rs];[a[i + 1], a[i]] = [a[i], a[i + 1]]; return a })}>▼</button>
-                    </span>
-                  </label>
-                  {r.on && (
-                    <div className="pl-round-fields">
-                      <label>Soru<input type="number" min="1" max="30" value={r.n} onChange={e => setRounds(rs => rs.map((x, j) => j === i ? { ...x, n: Math.max(1, Math.min(30, +e.target.value || 1)) } : x))} /></label>
-                      <label>Süre (sn)<input type="number" min="5" max="300" value={r.dur} onChange={e => setRounds(rs => rs.map((x, j) => j === i ? { ...x, dur: Math.max(5, Math.min(300, +e.target.value || 5)) } : x))} /></label>
-                      <label>Puan<input type="number" min="1" max="100" value={r.pts} onChange={e => setRounds(rs => rs.map((x, j) => j === i ? { ...x, pts: Math.max(1, Math.min(100, +e.target.value || 1)) } : x))} /></label>
-                      {r.kind === 'clues' && (
-                        <label>Kategori<select value={r.cat} onChange={e => setRounds(rs => rs.map((x, j) => j === i ? { ...x, cat: e.target.value } : x))} style={{ width: 150 }}>
-                          <option value="">Karışık</option>
-                          {getContent().clueCats.map(c => <option key={c} value={c}>{c} ({getContent().clues.filter(q => q.category === c).length})</option>)}
-                        </select></label>
-                      )}
-                      {r.kind === 'clues' && rounds.filter(x => x.kind === 'clues').length > 1 && (
-                        <button className="mk-btn" title="Bu turu kaldır" onClick={() => setRounds(rs => rs.filter((_, j) => j !== i))}>✕</button>
-                      )}
-                      {r.kind === 'logo' && (
-                        <label>Seviye<select value={r.diff} onChange={e => setRounds(rs => rs.map((x, j) => j === i ? { ...x, diff: e.target.value } : x))}>
-                          {Object.keys(DIFFS).map(d => <option key={d} value={d}>{DIFFS[d]}</option>)}
-                        </select></label>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ))}
-              {!getContent().clues.length && <div className="lq-info" style={{ fontSize: 12 }}>💡 2 İpucu 1 Bilgi için admin panelinden kategori ve soru eklemelisin.</div>}
-              <button className="lq-btn lq-btn-outline" style={{ marginBottom: 10 }} onClick={() => setRounds(rs => [...rs, { uid: 'clues' + Date.now(), cat: '', kind: 'clues', on: true, n: KINDS.clues.n, dur: KINDS.clues.dur, pts: KINDS.clues.pts, diff: 'kolay' }])}>➕ Başka bir 2 İpucu 1 Bilgi turu ekle (farklı kategori)</button>
-              <input className="lq-input" placeholder="Sunucu adın" value={hostName} onChange={e => setHostName(e.target.value)} />
-              <button className="lq-btn lq-btn-primary" onClick={createSession} disabled={busy}>{busy ? 'Liste hazırlanıyor…' : 'Oturum Oluştur'}</button>
-            </div>
-          )}
+          {mode === 'host' && (() => {
+            const upd = (i, patch) => setRounds(rs => rs.map((x, j) => j === i ? { ...x, ...patch } : x))
+            const step = (v, d, lo, hi) => Math.max(lo, Math.min(hi, v + d))
+            const cycle = (list, cur, d) => list[(list.indexOf(cur) + d + list.length) % list.length]
+            const cats = ['', ...getContent().clueCats]
+            const move = (i, d) => setRounds(rs => { const a = [...rs]; const j = i + d; if (j < 0 || j >= a.length) return rs; [a[i], a[j]] = [a[j], a[i]]; return a })
+            return (
+              <div className="lq-card pl-setup">
+                <h3>🎤 {only ? KINDS[only].label : 'Playlist'} kur</h3>
+                <p>{only ? 'Yukarı/aşağı ile satır seç, sol/sağ ile değeri değiştir.' : 'Yukarı/aşağı: satır seç · Sol/sağ: değeri değiştir · Tamam: aç/kapat. Oyunun satırında sol/sağ sırayı değiştirir.'}</p>
+                {rounds.map((r, i) => (
+                  <div className="pl-round" key={r.uid}>
+                    {!only && (
+                      <SetRow autoFocus={i === 0} label={KINDS[r.kind].emoji + ' ' + KINDS[r.kind].label}
+                        hint={r.kind === 'clues' && r.cat ? r.cat : undefined}
+                        value={r.on ? '✔ AÇIK' : '✖ KAPALI'}
+                        onEnter={() => upd(i, { on: !r.on })}
+                        onLeft={i > 0 ? () => move(i, -1) : undefined} onRight={i < rounds.length - 1 ? () => move(i, 1) : undefined} />
+                    )}
+                    {r.on && (
+                      <>
+                        <SetRow autoFocus={!!only} label="Soru sayısı" value={r.n} onLeft={() => upd(i, { n: step(r.n, -1, 1, 30) })} onRight={() => upd(i, { n: step(r.n, 1, 1, 30) })} />
+                        <SetRow label="Süre" value={r.dur + ' sn'} onLeft={() => upd(i, { dur: step(r.dur, -5, 5, 300) })} onRight={() => upd(i, { dur: step(r.dur, 5, 5, 300) })} />
+                        <SetRow label="Puan" value={r.pts} onLeft={() => upd(i, { pts: step(r.pts, -5, 5, 100) })} onRight={() => upd(i, { pts: step(r.pts, 5, 5, 100) })} />
+                        {r.kind === 'logo' && <SetRow label="Seviye" value={DIFFS[r.diff]} onLeft={() => upd(i, { diff: cycle(Object.keys(DIFFS), r.diff, -1) })} onRight={() => upd(i, { diff: cycle(Object.keys(DIFFS), r.diff, 1) })} />}
+                        {r.kind === 'clues' && <SetRow label="Kategori" value={r.cat ? `${r.cat} (${getContent().clues.filter(q => q.category === r.cat).length})` : 'Karışık'}
+                          onLeft={() => upd(i, { cat: cycle(cats, r.cat, -1) })} onRight={() => upd(i, { cat: cycle(cats, r.cat, 1) })} />}
+                        {r.kind === 'clues' && rounds.filter(x => x.kind === 'clues').length > 1 && <SetRow label="🗑 Bu turu kaldır" value="Tamam" onEnter={() => setRounds(rs => rs.filter((_, j) => j !== i))} />}
+                      </>
+                    )}
+                  </div>
+                ))}
+                {!only && <SetRow label="➕ Başka kategoriyle 2 İpucu 1 Bilgi turu ekle" value="Tamam" onEnter={() => setRounds(rs => [...rs, { uid: 'clues' + Date.now(), cat: '', kind: 'clues', on: true, n: KINDS.clues.n, dur: KINDS.clues.dur, pts: KINDS.clues.pts, diff: 'kolay' }])} />}
+                {rounds.some(r => r.kind === 'clues' && r.on) && !getContent().clues.length && <div className="lq-info" style={{ fontSize: 12 }}>💡 2 İpucu 1 Bilgi için admin panelinden kategori ve soru eklemelisin.</div>}
+                <button className="lq-btn lq-btn-primary" data-nav onClick={createSession} disabled={busy} style={{ marginTop: 10 }}>{busy ? 'Hazırlanıyor…' : 'Oturum Oluştur'}</button>
+              </div>
+            )
+          })()}
 
           {mode === 'join' && (
             <div className="lq-card">
@@ -355,7 +396,7 @@ export default function Playlist({ onHome, joinCode }) {
     return (
       <>
         {nav}
-        <div className="screen screen-lq">
+        <div className="screen screen-lq" onKeyDown={navKeys}>
           <div style={{ textAlign: 'center', marginBottom: 24 }}>
             <div style={{ fontSize: 64, marginBottom: 8 }}>🏆</div>
             <div className="end-title">{ranking.length ? `${ranking[0]} Kazandı! 🎉` : 'Oyun Bitti!'}</div>
@@ -379,7 +420,7 @@ export default function Playlist({ onHome, joinCode }) {
     return (
       <>
         {nav}
-        <div className="screen screen-lq">
+        <div className="screen screen-lq" onKeyDown={navKeys}>
           {role === 'host' ? (
             <>
               <div className="session-display">
@@ -425,7 +466,7 @@ export default function Playlist({ onHome, joinCode }) {
     return (
       <>
         {nav}
-        <div className="screen screen-lq">
+        <div className="screen screen-lq" onKeyDown={navKeys}>
           <div className="pl-top">
             <span className="pl-round-badge">{data.roundTitle}</span>
             <span className="pl-points">{data.points} puan</span>
@@ -520,7 +561,7 @@ export default function Playlist({ onHome, joinCode }) {
   return (
     <>
       {nav}
-      <div className="screen screen-lq">
+      <div className="screen screen-lq" onKeyDown={navKeys}>
         <div className="pl-top">
           <span className="pl-round-badge">{data?.roundTitle}</span>
           <span className="pl-points">{data?.points} puan</span>
