@@ -133,8 +133,8 @@ try { if (sessionStorage.getItem('ys_from_home') !== '1') location.replace('./')
   <div class="panel">
     <h3>Kim yarışıyor?</h3>
     <div class="choice-row">
-      <button class="choice sel" id="tm-solo" onclick="setTeamMode('solo')"><b>👤 Oyuncular</b><span>Herkes kendi adına yarışır, telefonundan katılır. En fazla 6 oyuncu.</span></button>
-      <button class="choice" id="tm-team" onclick="setTeamMode('team')"><b>👥 Takımlar</b><span>Oyuncular takım seçer, her kartta takımdan sıradaki kişi sahneye çıkar. Toplam en fazla 6 oyuncu.</span></button>
+      <button class="choice sel" id="tm-solo" onclick="setTeamMode('solo')"><b>👤 Oyuncular</b><span>Herkes kendi adına yarışır, telefonundan katılır.</span></button>
+      <button class="choice" id="tm-team" onclick="setTeamMode('team')"><b>👥 Takımlar</b><span>Oyuncular takım seçer, her kartta takımdan sıradaki kişi sahneye çıkar.</span></button>
     </div>
     <div style="margin-top:.9rem;color:var(--muted);font-size:.9rem;line-height:1.5">🎭 Tiyatral oyun: sıradaki canlı söyler/oynar. <b>2 taraf</b> varsa kazananı sunucu seçer; <b>3 ve üzeri</b> tarafta oyuncular telefonundan oy verir.</div>
   </div>
@@ -313,10 +313,10 @@ function renderLobby() {
   const grid = $('lobby-teams');
   if (solo) {
     grid.style.gridTemplateColumns = '1fr';
-    grid.innerHTML = `<div class="tcol"><h4>👤 Oyuncular <span class="empty">(${players.length} / ${MAX_PLAYERS})</span></h4>` +
+    grid.innerHTML = `<div class="tcol"><h4>👤 Oyuncular <span class="empty">(${players.length})</span></h4>` +
       (players.length ? players.map(p => `<span class="pchip ${p.online ? '' : 'off'}">${esc(p.name)}</span>`).join('') : '<span class="empty">Henüz kimse yok…</span>') + '</div>';
     $('btn-start').disabled = players.length < 2;
-    $('lobby-hint').textContent = players.length < 2 ? 'En az 2 oyuncu gerekli.' : `${players.length} / ${MAX_PLAYERS} oyuncu hazır` + (players.length >= MAX_PLAYERS ? ' — oyun dolu' : '');
+    $('lobby-hint').textContent = players.length < 2 ? 'En az 2 oyuncu gerekli.' : `${players.length} oyuncu hazır`;
     lobbyFocus();
     return;
   }
@@ -335,7 +335,7 @@ function renderLobby() {
   lobbyFocus();
   $('lobby-hint').textContent = !players.length ? 'Oyuncular bekleniyor…'
     : !ready ? 'Her takımda en az 1 oyuncu olmalı.'
-    : `${players.length} / ${MAX_PLAYERS} oyuncu hazır` + (players.length >= MAX_PLAYERS ? ' — oyun dolu' : '') + (unassigned ? ` (${unassigned} kişi henüz takım seçmedi)` : '');
+    : `${players.length} oyuncu hazır` + (unassigned ? ` (${unassigned} kişi henüz takım seçmedi)` : '');
 }
 
 function curCard() { return D.deck && D.deck[D.cardIndex]; }

@@ -106,15 +106,14 @@ function join() {
     let id = localStorage.getItem(pidKey(c));
     const existing = id && (d.players || {})[id];
     if (!existing) id = genId();
-    // En fazla MAX_PLAYERS oyuncu: ekleme işlemi sunucuda atomik yapılır (aynı anda gelenlerde de sınır aşılmaz)
+    // Oyuncu sayısı sınırı yok; ekleme işlemi atomik yapılır (aynı anda gelenler birbirini ezmez)
     return sessionRef(db, c).child('players').transaction(cur => {
       cur = cur || {};
       if (cur[id]) { cur[id] = Object.assign({}, cur[id], { name, online: true }); return cur; }
-      if (Object.keys(cur).length >= MAX_PLAYERS) return;   // dolu → işlemi iptal et
       cur[id] = { name, joinedAt: Date.now(), online: true };
       return cur;
     }).then(res => {
-      if (!res.committed) throw new Error('Oyun dolu — en fazla ' + MAX_PLAYERS + ' oyuncu katılabilir.');
+      if (!res.committed) throw new Error('Katılınamadı, tekrar dene.');
       localStorage.setItem(pidKey(c), id); localStorage.setItem('cc_last', JSON.stringify({ code: c, name })); enter(c, id, name);
     });
   }).catch(e => $('join-err').textContent = e.message).finally(() => $('btn-join').disabled = false);
