@@ -9,11 +9,19 @@ import { GAMES } from './data/games.js'
 import { TRUE_FALSE, EMOJI_COUNTRY } from './data/quiz.js'
 
 const CACHE_KEY = 'ys_content_v1'
+// Eski veri iki ayrı listeydi (büyük / küçük markalar); artık tek listedir. Eski kayıtlarda `level` yoksa
+// `big` bayrağı eski seviye kuralının yedeği olarak kalır (LogoImg.tierOf).
+function flattenLogos(l) {
+  return [...(l?.big || []).map(x => ({ ...x, big: true })), ...(l?.small || []).map(x => ({ ...x, big: false }))]
+}
+const LEVELS = ['kolay', 'orta', 'zor']
 const fallback = {
   comedy: GAMES.comedy.cards,
   oknokQuestions: OKNOK_QUESTIONS,
   toxicity: TOXICITY,
-  logos: LQ_LOGOS,
+  logos: flattenLogos(LQ_LOGOS),   // tek liste: { name, domain, img?, level?, cat?, big? }
+  logoCats: [],
+  flags: [],       // Ülke Bilmece · Bayrak: yalnızca admin'den yüklenenler (yerleşik bayraklar data/quiz.js'te)
   tf: TRUE_FALSE,
   emoji: EMOJI_COUNTRY,
   clues: [],       // 2 İpucu 1 Bilgi: yalnızca admin panelinden eklenir
@@ -32,11 +40,16 @@ function normalize(raw) {
   const tox = toList(raw?.oknok?.toxicity).filter(t => t && typeof t.max === 'number' && t.title).sort((a, b) => a.max - b.max)
   if (tox.length) out.toxicity = tox
   const okLogo = l => l && l.name && (l.domain || l.img)   // img: admin'den yüklenen görsel (data URL)
-  const big = toList(raw?.logos?.big).filter(okLogo)
-  const small = toList(raw?.logos?.small).filter(okLogo)
-  if (big.length || small.length) {
-    out.logos = { big: big.length ? big : fallback.logos.big, small: small.length ? small : fallback.logos.small }
+  // Logolar: `all` (admin'den eklenen, seviyeli) + eski `big` / `small` kayıtları tek listede
+  const logos = []
+  for (const sub of ['all', 'big', 'small']) {
+    toList(raw?.logos?.[sub]).filter(okLogo).forEach(l => logos.push({
+      ...l, level: LEVELS.includes(l.level) ? l.level : undefined, cat: l.cat ? String(l.cat) : '',
+      big: sub === 'big' ? true : sub === 'small' ? false : undefined,
+    }))
   }
+  if (logos.length) out.logos = logos
+  out.logoCats = [...new Set([...toList(raw?.quiz?.logoCats).map(c => c && c.name).filter(Boolean), ...(out.logos || []).map(l => l.cat).filter(Boolean)])]
   // Playlist soruları: gömülü liste + admin panelinden eklenenler (admin eklediğini gömülünün üstüne ekler)
   const optNum = (v, lo, hi) => (typeof v === 'number' && v >= lo && v <= hi ? v : undefined)
   const tf = toList(raw?.quiz?.tf).filter(q => q && typeof q.text === 'string' && q.text.trim() && (q.answer === 'doğru' || q.answer === 'yanlış' || typeof q.answer === 'boolean'))
@@ -45,6 +58,8 @@ function normalize(raw) {
   const emo = toList(raw?.quiz?.emoji).filter(q => q && q.emoji && q.answer)
     .map(q => ({ emoji: String(q.emoji), answer: String(q.answer), alts: String(q.alts || '').split(',').map(x => x.trim()).filter(Boolean), points: optNum(q.points, 1, 100), duration: optNum(q.duration, 5, 300) }))
   if (emo.length) out.emoji = [...fallback.emoji, ...emo]
+  out.flags = toList(raw?.quiz?.flag).filter(q => q && q.img && q.answer)
+    .map(q => ({ img: String(q.img), name: String(q.answer), alts: String(q.alts || '').split(',').map(x => x.trim()).filter(Boolean), points: optNum(q.points, 1, 100), duration: optNum(q.duration, 5, 300) }))
   const clues = toList(raw?.quiz?.clues).filter(q => q && q.category && q.clue1 && q.clue2 && q.info)
     .map(q => ({ category: String(q.category), clue1: String(q.clue1), clue2: String(q.clue2), info: String(q.info), alts: String(q.alts || '').split(',').map(x => x.trim()).filter(Boolean), points: optNum(q.points, 1, 100), duration: optNum(q.duration, 5, 300) }))
   out.clues = clues

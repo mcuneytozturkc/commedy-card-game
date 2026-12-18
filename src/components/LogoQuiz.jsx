@@ -6,7 +6,7 @@ import QrCode from './QrCode.jsx'
 import { logoJoinUrl } from '../publicUrl.js'
 import { db } from '../firebase.js'
 import { getContent, refreshContent } from '../content.js'
-import LogoImg, { pickForTier, brandfetchId } from './LogoImg.jsx'
+import LogoImg, { pickForTier, brandfetchId, countLogos } from './LogoImg.jsx'
 import { shuffle } from '../confetti.js'
 import SplashScreen from './SplashScreen.jsx'
 
@@ -36,6 +36,8 @@ export default function LogoQuiz({ onHome, joinCode }) {
   const [myName,        setMyName]        = useState('')
   const [code,          setCode]          = useState('')
   const [onlineDiff,    setOnlineDiff]    = useState('kolay')
+  const [byCat,         setByCat]         = useState(false)  // false = karışık sorular, true = kategoriye göre
+  const [qCat,          setQCat]          = useState('')     // byCat iken seçili kategori
   const [data,          setData]          = useState(null)
   const [err,           setErr]           = useState('')
   const [hostNameInput, setHostNameInput] = useState('')
@@ -122,13 +124,40 @@ export default function LogoQuiz({ onHome, joinCode }) {
   // ════════════════════════════════════════════════════════════════
   // LEGACY MOD
   // ════════════════════════════════════════════════════════════════
+  const logoCats = getContent().logoCats || []
   async function loadTier(d) {
     if (!brandfetchId()) { setErr('Brandfetch Client ID girilmemiş (public/config.js).'); return [] }
+    if (byCat && !qCat) { setErr('Bir kategori seç ya da “Karışık” sorulara geç.'); return [] }
+    const cat = byCat ? qCat : ''
+    const all = getContent().logos
+    if (!countLogos(all, d, cat)) { setErr(cat ? `“${cat}” kategorisinde ${DIFF_LABEL[d]} seviyede logo yok. Başka seviye ya da kategori dene.` : 'Bu seviyede logo yok.'); return [] }
     setErr(''); setLoadingLogos(true)
-    const list = await pickForTier(getContent().logos, d)
+    const list = await pickForTier(all, d, 25, cat)
     setLoadingLogos(false)
     if (!list.length) setErr('Logolar yüklenemedi — internet bağlantısını kontrol et.')
     return list
+  }
+  // Zorluktan önce: "Karışık" ya da "Kategoriye göre" sorular
+  function sourcePicker() {
+    return (
+      <div style={{ marginBottom: 16, textAlign: 'left' }}>
+        <div className="setup-label" style={{ marginBottom: 10 }}>Sorular</div>
+        <div className="diff-row" style={{ marginBottom: 10 }}>
+          <button className={'diff-btn' + (!byCat ? ' sel-kolay' : '')} onClick={() => { setByCat(false); setQCat('') }}>🎲 Karışık</button>
+          <button className={'diff-btn' + (byCat ? ' sel-kolay' : '')} disabled={!logoCats.length} onClick={() => setByCat(true)}>📂 Kategoriye göre</button>
+        </div>
+        {!logoCats.length && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Henüz kategori yok (admin panelinden eklenir).</div>}
+        {byCat && (
+          <div className="diff-row" style={{ flexWrap: 'wrap' }}>
+            {logoCats.map(c => (
+              <button key={c} className={'diff-btn' + (qCat === c ? ' sel-orta' : '')} onClick={() => setQCat(c)}>
+                {c} <span style={{ opacity: .7, fontSize: 12 }}>({getContent().logos.filter(l => l.cat === c).length})</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    )
   }
   async function startLegacy() {
     if (loadingLogos) return
@@ -148,7 +177,7 @@ export default function LogoQuiz({ onHome, joinCode }) {
     const nav = (
       <Navbar
         onHome={() => { setMode(null); setLegacyStage('setup') }}
-        center={legacyStage === 'game' ? <div className="nav-game-badge">🏷️ Kağıt &amp; Kalem — {DIFF_LABEL[diff]}</div> : null}
+        center={legacyStage === 'game' ? <div className="nav-game-badge">🏷️ Kağıt &amp; Kalem — {DIFF_LABEL[diff]}{byCat && qCat ? ' · ' + qCat : ''}</div> : null}
         right={legacyStage === 'game'
           ? <><div className="nav-host-chip">🎤 {hostLabel}</div><button className="nav-btn" onClick={() => setLegacyStage('end')}>Bitir</button></>
           : null}
@@ -177,6 +206,7 @@ export default function LogoQuiz({ onHome, joinCode }) {
                 />
               </div>
 
+              {sourcePicker()}
               <div className="setup-label" style={{ marginBottom: 10, textAlign: 'left' }}>Zorluk seç</div>
               <div className="diff-row" style={{ marginBottom: 20 }}>
                 {['kolay', 'orta', 'zor'].map(d => (
@@ -219,7 +249,7 @@ export default function LogoQuiz({ onHome, joinCode }) {
               </div>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                 <button className="lq-btn lq-btn-primary" style={{ flex: 1 }} onClick={startLegacy}>Tekrar Oyna</button>
-                <button className="lq-btn lq-btn-outline" style={{ flex: 1 }} onClick={() => setMode(null)}>Mod Seç</button>
+                <button className="lq-btn lq-btn-outline" style={{ flex: 1 }} onClick={() => { setMode(null); setLegacyStage('setup') }}>Mod Seç</button>
               </div>
             </div>
           </div>
@@ -289,7 +319,7 @@ export default function LogoQuiz({ onHome, joinCode }) {
     cleanupOldSessions()
     setMyName(name); setRole('host'); setCode(c)
     set(ref(db, 'sessions/' + c), {
-      host: name, difficulty: onlineDiff, status: 'waiting', createdAt: serverTimestamp(),
+      host: name, difficulty: onlineDiff, category: byCat ? qCat : '', status: 'waiting', createdAt: serverTimestamp(),
       logoIndex: 0, logos: shuffled, players: {}, guesses: {},
     }).then(() => { setJoined(true); subscribe(c) })
       .catch(e => setErr('Firebase hatası: ' + e.message))
@@ -333,7 +363,7 @@ export default function LogoQuiz({ onHome, joinCode }) {
   const onlineNav = (
     <Navbar
       onHome={() => { leaveOnline(); onHome() }}
-      center={joined ? <div className="nav-game-badge">🏷️ Online — {data ? DIFF_LABEL[data.difficulty] : ''}</div> : null}
+      center={joined ? <div className="nav-game-badge">🏷️ Online — {data ? DIFF_LABEL[data.difficulty] + (data.category ? ' · ' + data.category : '') : ''}</div> : null}
       right={joined ? <button className="nav-btn" onClick={leaveOnline}>Çık</button> : null}
     />
   )
@@ -349,6 +379,7 @@ export default function LogoQuiz({ onHome, joinCode }) {
           {mode === 'online' && <div className="lq-card">
             <h3>🎤 Sunucu Ol</h3>
             <p>Oturum oluştur — oyuncular QR kodu okutup ya da kodu girerek telefonundan katılır.</p>
+            {sourcePicker()}
             <div className="diff-row">
               {['kolay', 'orta', 'zor'].map(d => (
                 <button key={d} className={'diff-btn' + (onlineDiff === d ? ' sel-' + d : '')} onClick={() => setOnlineDiff(d)}>

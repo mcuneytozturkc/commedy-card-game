@@ -18,11 +18,13 @@ import { FLAGS } from '../data/quiz.js'
 
 const KINDS = {
   logo:  { emoji: '🏷️', label: 'Logo Bilmece',   prompt: 'Bu hangi marka?',                 qtype: 'text', dur: 20, pts: 10, n: 5 },
-  flag:  { emoji: '🏳️', label: 'Bayrak Quiz',     prompt: 'Bu hangi ülkenin bayrağı?',        qtype: 'text', dur: 15, pts: 10, n: 5 },
-  emoji: { emoji: '🧩', label: 'Emojiyle Ülke',  prompt: 'Emojiler hangi ülkeyi anlatıyor?', qtype: 'text', dur: 20, pts: 10, n: 5 },
+  flag:  { emoji: '🏳️', label: 'Ülke Bilmece · Bayrak', prompt: 'Bu hangi ülkenin bayrağı?',        qtype: 'text', dur: 15, pts: 10, n: 5 },
+  emoji: { emoji: '🧩', label: 'Ülke Bilmece · Emoji',  prompt: 'Emojiler hangi ülkeyi anlatıyor?', qtype: 'text', dur: 20, pts: 10, n: 5 },
   clues: { emoji: '💡', label: '2 İpucu 1 Bilgi', prompt: 'İki ipucundan 3. bilgiyi bul',     qtype: 'text', dur: 30, pts: 10, n: 5 },
   tf:    { emoji: '✅', label: 'Doğru / Yanlış', prompt: 'Bu bilgi doğru mu, yanlış mı?',     qtype: 'tf',   dur: 15, pts: 10, n: 8 },
 }
+// Ana ekrandaki tek "Ülke Bilmece" oyunu: sunucu kurulumda emojiden mi bayraktan mı bilineceğini seçer
+const COUNTRY = { emoji: '🌍', label: 'Ülke Bilmece' }
 const DEFAULT_ROUNDS = ['logo', 'flag', 'emoji', 'clues', 'tf'].map(k => ({ uid: k, cat: '', kind: k, on: k !== 'clues', n: KINDS[k].n, dur: KINDS[k].dur, pts: KINDS[k].pts, diff: 'kolay' }))
 const DIFFS = { kolay: '😊 Kolay', orta: '😤 Orta', zor: '🔥 Zor' }
 const HOST_KEY = 'ys_pl_host'
@@ -99,7 +101,8 @@ function SetRow({ label, value, onLeft, onRight, onEnter, hint, autoFocus }) {
 }
 
 export default function Playlist({ onHome, joinCode, only }) {
-  const title = only ? KINDS[only].emoji + ' ' + KINDS[only].label : '🎬 Playlist'
+  const meta = only === 'country' ? COUNTRY : only ? KINDS[only] : null
+  const title = meta ? meta.emoji + ' ' + meta.label : '🎬 Playlist'
   const nowMs = useServerClock()
   const [mode, setMode] = useState(joinCode ? 'join' : null) // null | 'host' | 'join'
   const [role, setRole] = useState(null)
@@ -109,7 +112,7 @@ export default function Playlist({ onHome, joinCode, only }) {
   const [data, setData] = useState(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
-  const [rounds, setRounds] = useState(() => only ? [{ uid: only, cat: '', kind: only, on: true, n: KINDS[only].n, dur: KINDS[only].dur, pts: KINDS[only].pts, diff: 'kolay' }] : DEFAULT_ROUNDS)
+  const [rounds, setRounds] = useState(() => { const k0 = only === 'country' ? 'emoji' : only; return only ? [{ uid: only, cat: '', kind: k0, on: true, n: KINDS[k0].n, dur: KINDS[k0].dur, pts: KINDS[k0].pts, diff: 'kolay' }] : DEFAULT_ROUNDS })
     const [questions, setQuestions] = useState([])   // yalnızca sunucuda
   const [joinCodeInput, setJoinCodeInput] = useState(joinCode || (readJson(ME_KEY)?.code) || '')
   const [joinNameInput, setJoinNameInput] = useState(() => (readJson(ME_KEY)?.name) || '')
@@ -175,11 +178,13 @@ export default function Playlist({ onHome, joinCode, only }) {
       const dflt = (it) => ({ points: it.points || r.pts, duration: it.duration || r.dur })
       if (r.kind === 'logo') {
         if (!brandfetchId()) { setErr('Brandfetch Client ID girilmemiş (public/config.js).'); return null }
-        const list = await pickForTier(content.logos, r.diff, r.n)
+        const list = await pickForTier(content.logos, r.diff, r.n, r.cat)
+        if (!list.length && r.cat) { setErr(`Logo Bilmece: “${r.cat}” kategorisinde ${DIFFS[r.diff]} seviyede logo yok.`); return null }
         list.forEach(l => out.push({ ...base, ...dflt(l), logo: { name: l.name, domain: l.domain || '', type: l.type, img: l.img }, answer: l.name, accept: [l.name] }))
         if (!list.length) { setErr('Logolar yüklenemedi — internet bağlantısını kontrol et.'); return null }
       } else if (r.kind === 'flag') {
-        shuffle(FLAGS).slice(0, r.n).forEach(f => out.push({ ...base, ...dflt(f), flag: f.iso, answer: f.name, accept: [f.name, ...(f.alts || [])] }))
+        // yerleşik bayraklar (flagcdn) + admin'den yüklenenler (görsel + cevap)
+        shuffle([...FLAGS, ...content.flags]).slice(0, r.n).forEach(f => out.push({ ...base, ...dflt(f), flag: f.iso, flagImg: f.img, answer: f.name, accept: [f.name, ...(f.alts || [])] }))
       } else if (r.kind === 'emoji') {
         shuffle(content.emoji).slice(0, r.n).forEach(e => out.push({ ...base, ...dflt(e), emoji: e.emoji, answer: e.answer, accept: [e.answer, ...(e.alts || [])] }))
       } else if (r.kind === 'clues') {
@@ -306,8 +311,8 @@ export default function Playlist({ onHome, joinCode, only }) {
           {err && <div className="lq-err">{err}</div>}
           {!mode && (
             <div className="lq-mode-card">
-              <div style={{ fontSize: 56, marginBottom: 4 }}>{only ? KINDS[only].emoji : '🎬'}</div>
-              <h2 style={{ fontSize: 24, fontWeight: 900, marginBottom: 6 }}>{only ? KINDS[only].label : 'Playlist'}</h2>
+              <div style={{ fontSize: 56, marginBottom: 4 }}>{meta ? meta.emoji : '🎬'}</div>
+              <h2 style={{ fontSize: 24, fontWeight: 900, marginBottom: 6 }}>{meta ? meta.label : 'Playlist'}</h2>
               <p style={{ color: 'var(--text-muted)', fontSize: 14, marginBottom: 24, textAlign: 'center' }}>{only ? 'Telefonlardan yarış — sunucu ol ya da katıl.' : 'Birden çok oyun tek listede, tek kodla.'}</p>
               <div className="lq-mode-options">
                 {resume && (
@@ -333,10 +338,12 @@ export default function Playlist({ onHome, joinCode, only }) {
             const step = (v, d, lo, hi) => Math.max(lo, Math.min(hi, v + d))
             const cycle = (list, cur, d) => list[(list.indexOf(cur) + d + list.length) % list.length]
             const cats = ['', ...getContent().clueCats]
+            const lcats = ['', ...getContent().logoCats]
+            const logoCount = c => getContent().logos.filter(l => !c || l.cat === c).length
             const move = (i, d) => setRounds(rs => { const a = [...rs]; const j = i + d; if (j < 0 || j >= a.length) return rs; [a[i], a[j]] = [a[j], a[i]]; return a })
             return (
               <div className="lq-card pl-setup">
-                <h3>🎤 {only ? KINDS[only].label : 'Playlist'} kur</h3>
+                <h3>🎤 {meta ? meta.label : 'Playlist'} kur</h3>
                 <p>{only ? 'Yukarı/aşağı ile satır seç, sol/sağ ile değeri değiştir.' : 'Yukarı/aşağı: satır seç · Sol/sağ: değeri değiştir · Tamam: aç/kapat. Oyunun satırında sol/sağ sırayı değiştirir.'}</p>
                 {rounds.map((r, i) => (
                   <div className="pl-round" key={r.uid}>
@@ -349,10 +356,17 @@ export default function Playlist({ onHome, joinCode, only }) {
                     )}
                     {r.on && (
                       <>
+                        {only === 'country' && (
+                          <SetRow label="Nasıl bilinsin?" value={r.kind === 'emoji' ? '🧩 Emojiden bil' : '🏳️ Bayraktan bil'}
+                            onLeft={() => upd(i, { kind: r.kind === 'emoji' ? 'flag' : 'emoji', dur: KINDS[r.kind === 'emoji' ? 'flag' : 'emoji'].dur, pts: KINDS[r.kind === 'emoji' ? 'flag' : 'emoji'].pts })}
+                            onRight={() => upd(i, { kind: r.kind === 'emoji' ? 'flag' : 'emoji', dur: KINDS[r.kind === 'emoji' ? 'flag' : 'emoji'].dur, pts: KINDS[r.kind === 'emoji' ? 'flag' : 'emoji'].pts })} />
+                        )}
                         <SetRow autoFocus={!!only} label="Soru sayısı" value={r.n} onLeft={() => upd(i, { n: step(r.n, -1, 1, 30) })} onRight={() => upd(i, { n: step(r.n, 1, 1, 30) })} />
                         <SetRow label="Süre" value={r.dur + ' sn'} onLeft={() => upd(i, { dur: step(r.dur, -5, 5, 300) })} onRight={() => upd(i, { dur: step(r.dur, 5, 5, 300) })} />
                         <SetRow label="Puan" value={r.pts} onLeft={() => upd(i, { pts: step(r.pts, -5, 5, 100) })} onRight={() => upd(i, { pts: step(r.pts, 5, 5, 100) })} />
                         {r.kind === 'logo' && <SetRow label="Seviye" value={DIFFS[r.diff]} onLeft={() => upd(i, { diff: cycle(Object.keys(DIFFS), r.diff, -1) })} onRight={() => upd(i, { diff: cycle(Object.keys(DIFFS), r.diff, 1) })} />}
+                        {r.kind === 'logo' && <SetRow label="Kategori" value={r.cat ? `${r.cat} (${logoCount(r.cat)})` : 'Karışık'}
+                          onLeft={() => upd(i, { cat: cycle(lcats, r.cat, -1) })} onRight={() => upd(i, { cat: cycle(lcats, r.cat, 1) })} />}
                         {r.kind === 'clues' && <SetRow label="Kategori" value={r.cat ? `${r.cat} (${getContent().clues.filter(q => q.category === r.cat).length})` : 'Karışık'}
                           onLeft={() => upd(i, { cat: cycle(cats, r.cat, -1) })} onRight={() => upd(i, { cat: cycle(cats, r.cat, 1) })} />}
                         {r.kind === 'clues' && rounds.filter(x => x.kind === 'clues').length > 1 && <SetRow label="🗑 Bu turu kaldır" value="Tamam" onEnter={() => setRounds(rs => rs.filter((_, j) => j !== i))} />}
@@ -475,7 +489,7 @@ export default function Playlist({ onHome, joinCode, only }) {
           {k && (
             <div className={'logo-frame pl-frame' + (k.kind === 'logo' && k.logo?.type === 'icon' && !revealed ? ' blurred' : '')}>
               {k.kind === 'logo' && <LogoImg logo={k.logo} />}
-              {k.kind === 'flag' && <img src={`https://flagcdn.com/w640/${k.flag}.png`} alt="bayrak" style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 8 }} />}
+              {k.kind === 'flag' && <img src={k.flagImg || `https://flagcdn.com/w640/${k.flag}.png`} alt="bayrak" style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 8 }} />}
               {k.kind === 'emoji' && <div className="pl-emoji">{k.emoji}</div>}
               {k.kind === 'tf' && <div className="pl-text">{k.text}</div>}
               {k.kind === 'clues' && (

@@ -43,15 +43,18 @@ export async function resolveLogo(l, timeoutMs = 10000) {
   return null
 }
 
-// Seviye kuralı: big+symbol → kolay, big+icon → orta, small (symbol/icon) → zor.
+// Seviye: adminde atanan `level` (kolay/orta/zor). Seviyesi atanmamış eski kayıtlar için eski kural yedek:
+// büyük marka + symbol → kolay, büyük marka + icon → orta, küçük marka → zor.
 export function tierOf(l) {
+  if (l.level) return l.level
   if (l.big) return l.type === 'symbol' ? 'kolay' : 'orta'
   return 'zor'
 }
 
-// Seçilen seviyeye uyan, gerçekten yüklenen n markayı bulur (karıştırıp 30'arlı gruplarla dener).
-export async function pickForTier(logos, tier, n = 25) {
-  const pool = (tier === 'zor' ? logos.small.map(l => ({ ...l, big: false })) : logos.big.map(l => ({ ...l, big: true })))
+// `logos` düz listedir. Seçilen seviye (ve varsa kategori) için, gerçekten yüklenen n markayı bulur.
+export async function pickForTier(logos, tier, n = 25, cat = '') {
+  const pool = logos
+    .filter(l => (!cat || l.cat === cat) && (l.level ? l.level === tier : (tier === 'zor' ? !l.big : !!l.big)))
     .sort(() => Math.random() - 0.5)
   const found = []
   for (let i = 0; i < pool.length && found.length < n; i += 30) {
@@ -60,13 +63,16 @@ export async function pickForTier(logos, tier, n = 25) {
   }
   return found.slice(0, n)
 }
+// Kategori ve seviyeye uyan kayıt sayısı (yüklenebilirlik denetlenmeden; ekranda "kaç soru var" bilgisi için)
+export function countLogos(logos, tier, cat = '') {
+  return logos.filter(l => (!cat || l.cat === cat) && (l.level ? l.level === tier : (tier === 'zor' ? !l.big : !!l.big))).length
+}
 
 // Oturum verisinde (Firebase) görsel taşınmaz; sunucu ekranı yüklenen görseli içerikten ad + alan adıyla bulur.
 export function customImg(l) {
   if (!l) return ''
   if (l.img) return l.img
-  const { big = [], small = [] } = getContent().logos || {}
-  const hit = [...big, ...small].find(x => x.img && x.name === l.name && (x.domain || '') === (l.domain || ''))
+  const hit = (getContent().logos || []).find(x => x.img && x.name === l.name && (x.domain || '') === (l.domain || ''))
   return hit ? hit.img : ''
 }
 
