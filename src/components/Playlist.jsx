@@ -37,6 +37,15 @@ export function norm(s) {
   return String(s == null ? '' : s).toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g')
     .replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c').replace(/[^a-z0-9]/g, '')
 }
+// Sayı cevapları: "170", "1,70", "1.000" gibi yalnız sayıdan oluşan metni sayıya çevirir (değilse null).
+// Oyuncu tahmininde metin içindeki ilk sayı alınır ("yaklaşık 170 cm" → 170).
+function parseNum(t, loose) {
+  let m = String(t == null ? '' : t).trim()
+  if (loose) { const f = m.match(/-?\d[\d.,]*/); if (!f) return null; m = f[0].replace(/[.,]+$/, '') }
+  if (/^-?\d{1,3}(\.\d{3})+$/.test(m)) m = m.replace(/\./g, '')   // 1.000 → binlik ayracı
+  if (!/^-?\d+([.,]\d+)?$/.test(m)) return null
+  return Number(m.replace(',', '.'))
+}
 function readJson(k) { try { return JSON.parse(localStorage.getItem(k) || 'null') } catch { return null } }
 function writeJson(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)) } catch { /* yoksay */ } }
 
@@ -246,7 +255,14 @@ export default function Playlist({ onHome, joinCode, only }) {
   function hostReveal() {
     const k = questions[data.qi]; const answers = data.answers || {}
     const ok = {}
-    Object.keys(data.players || {}).forEach(p => { ok[p] = judge(k, answers[p]) })
+    const target = k.qtype === 'text' ? parseNum(k.answer) : null
+    if (target != null) {
+      // Cevap bir sayıysa: en yakın tahmin(ler) doğru sayılır (eşitlikte hepsi); sayı yazmayanlar yanlış
+      const diffs = {}
+      Object.keys(data.players || {}).forEach(p => { const g = answers[p] ? parseNum(answers[p].v, true) : null; if (g != null) diffs[p] = Math.abs(g - target) })
+      const best = Math.min(...Object.values(diffs))
+      Object.keys(data.players || {}).forEach(p => { ok[p] = p in diffs && diffs[p] === best })
+    } else Object.keys(data.players || {}).forEach(p => { ok[p] = judge(k, answers[p]) })
     update(sessionRef.current, { phase: 'revealed', pausedLeft: null, reveal: { answer: k.answer, ok } })
   }
   function hostToggle(p) { set(ref(db, 'sessions/' + code + '/reveal/ok/' + p), !data.reveal?.ok?.[p]) }
@@ -502,7 +518,7 @@ export default function Playlist({ onHome, joinCode, only }) {
             </div>
           )}
           <div style={{ textAlign: 'center', color: 'var(--text-muted)', marginBottom: 12, fontSize: 15 }}>
-            {k ? KINDS[k.kind].prompt : ''}{revealed && k ? <div className="pl-answer">{k.kind === 'clues' ? 'Bilgi' : 'Doğru cevap'}: <b>{data.reveal?.answer}</b></div> : null}
+            {k ? KINDS[k.kind].prompt : ''}{k && k.qtype === 'text' && parseNum(k.answer) != null ? <div className="lq-info" style={{ fontSize: 13, marginTop: 6 }}>🎯 Cevap bir sayı: en yakın tahmin doğru sayılır</div> : null}{revealed && k ? <div className="pl-answer">{k.kind === 'clues' ? 'Bilgi' : 'Doğru cevap'}: <b>{data.reveal?.answer}</b></div> : null}
           </div>
 
           <div className="guesses-box">
