@@ -251,6 +251,7 @@ function approveClean(btn) {
 
 // ───────── ⚙️ İçerik yönetimi (Firebase content/…) ─────────
 // Uygulama bu verileri açılışta okur: burada yapılan değişiklik TV/telefon uygulamasını güncellemeden geçerli olur.
+const PASA_LETTERS = 'A B C Ç D E F G Ğ H I İ J K L M N O Ö P R S Ş T U Ü V Y Z'.split(' ');
 const COLLS = {
   comedy: { label: '😂 Komedi kartları', path: 'content/comedy', fields: [['text', 'Kart metni', 'area'], ['category', 'Kategori', 'text'], ['type', 'Tür', 'select:verbal,action,sound,theatre']], title: r => r.text, sub: r => `${r.category || ''} · ${r.type || ''}` },
   oknok: { label: '💑 Ok mu Nok mu soruları', path: 'content/oknok/questions', scalar: true, fields: [['text', 'Soru', 'area']], title: r => r.text, sub: () => '' },
@@ -259,6 +260,7 @@ const COLLS = {
   logoCats: { label: '🏷️ Logo Bilmece · Kategoriler', path: 'content/quiz/logoCats', fields: [['name', 'Kategori adı (örn. Teknoloji, Giyim, Yiyecek)', 'text']], title: r => r.name, sub: () => '' },
   emoji: { label: '🌍 Ülke Bilmece · Emoji', path: 'content/quiz/emoji', fields: [['emoji', 'Emojiler (örn. 🗼🥖🍷)', 'text'], ['answer', 'Doğru cevap', 'text'], ['alts', 'Kabul edilen diğer yazılışlar (virgülle ayır)', 'text'], ['points', 'Puan (boş = oyun varsayılanı)', 'optnum'], ['duration', 'Süre sn (boş = oyun varsayılanı)', 'optnum']], title: r => (r.emoji || '') + ' → ' + r.answer, sub: r => ccSub(r.alts ? 'Diğer: ' + r.alts : '', r) },
   flag: { label: '🌍 Ülke Bilmece · Bayrak', path: 'content/quiz/flag', img: true, imgRequired: true, imgMax: 480, imgWord: 'Bayrak', imgReplace: 'Bayrağı değiştir', fields: [['answer', 'Doğru cevap (ülke adı)', 'text'], ['alts', 'Kabul edilen diğer yazılışlar (virgülle ayır)', 'text'], ['points', 'Puan (boş = oyun varsayılanı)', 'optnum'], ['duration', 'Süre sn (boş = oyun varsayılanı)', 'optnum']], title: r => '🏳️ → ' + r.answer, sub: r => ccSub(r.alts ? 'Diğer: ' + r.alts : '', r) },
+  pasa: { label: '🔤 Pasaparola · Sorular', path: 'content/quiz/pasa', fields: [['letter', 'Harf', 'select:' + PASA_LETTERS.join(',')], ['type', 'Soru türü (harfle başlar / harfi içerir)', 'select:başlar,içerir'], ['q', 'Soru (örn. Türkiye’nin başkenti)', 'area'], ['answer', 'Cevap', 'text'], ['alts', 'Kabul edilen diğer yazılışlar (virgülle ayır)', 'text']], title: r => (r.letter || '') + ' · ' + r.q, sub: r => (r.type === 'içerir' ? 'harfini içerir' : 'ile başlar') + ' · Cevap: ' + r.answer, sort: (a, b) => PASA_LETTERS.indexOf(a[1].letter) - PASA_LETTERS.indexOf(b[1].letter) },
   tf: { label: '✅ Doğru / Yanlış soruları', path: 'content/quiz/tf', fields: [['text', 'Bilgi (ekranda gösterilir)', 'area'], ['answer', 'Cevap', 'select:doğru,yanlış'], ['points', 'Puan (boş = oyun varsayılanı)', 'optnum'], ['duration', 'Süre sn (boş = oyun varsayılanı)', 'optnum']], title: r => r.text, sub: r => ccSub('Cevap: ' + r.answer, r) },
   clueCats: { label: '💡 2 İpucu 1 Bilgi · Kategoriler', path: 'content/quiz/clueCats', fields: [['name', 'Kategori adı (örn. Müzik, Film, Spor)', 'text']], title: r => r.name, sub: () => '' },
   clues: { needCats: true, label: '💡 2 İpucu 1 Bilgi · Sorular', path: 'content/quiz/clues', fields: [['category', 'Kategori', 'cat:clueCats'], ['clue1', '1. İpucu', 'area'], ['clue2', '2. İpucu', 'area'], ['info', 'Bilgi — doğru cevap (oyuncular bunu bulmaya çalışır)', 'text'], ['alts', 'Kabul edilen diğer yazılışlar (virgülle ayır)', 'text'], ['points', 'Puan (boş = oyun varsayılanı)', 'optnum'], ['duration', 'Süre sn (boş = oyun varsayılanı)', 'optnum']], title: r => r.clue1 + '  +  ' + r.clue2, sub: r => ccSub((r.category || '') + ' · Bilgi: ' + r.info, r) },
@@ -370,8 +372,9 @@ function ccRecs() {
 function ccList() {
   const c = COLLS[cc.key], q = normText($('cc-q').value), all = ccRecs();
   const rows = all.filter(([, r]) => !q || normText(c.fields.map(f => r[f[0]]).join(' ')).includes(q));
+  const missing = cc.key === 'pasa' ? PASA_LETTERS.filter(l => !all.some(([, r]) => r.letter === l)) : [];
   const noLevel = cc.key === 'logos' ? all.filter(([, r]) => !r.level).length : 0;
-  $('cc-info').innerHTML = `<span class="badge">${all.length} kayıt</span>${q ? `<span class="badge">${rows.length} sonuç</span>` : ''}${noLevel ? `<span class="badge gold">${noLevel} logonun seviyesi atanmamış (eski kural geçerli)</span> <button class="btn ghost" onclick="ccAutoLevels(this)">🎯 Seviyesizlere otomatik seviye ata</button>` : ''}${all.length ? '' : '<span class="badge gold">Boş — uygulama gömülü yedek listeyi kullanıyor. "Yerleşik içeriği Firebase\'e yükle"ye bas.</span>'}`;
+  $('cc-info').innerHTML = `<span class="badge">${all.length} kayıt</span>${q ? `<span class="badge">${rows.length} sonuç</span>` : ''}${cc.key === 'pasa' ? `<span class="badge ${missing.length ? 'gold' : 'ok'}">${PASA_LETTERS.length - missing.length} / ${PASA_LETTERS.length} harf için soru var${missing.length ? ' · eksik: ' + missing.join(' ') : ''}</span>` : ''}${noLevel ? `<span class="badge gold">${noLevel} logonun seviyesi atanmamış (eski kural geçerli)</span> <button class="btn ghost" onclick="ccAutoLevels(this)">🎯 Seviyesizlere otomatik seviye ata</button>` : ''}${all.length ? '' : '<span class="badge gold">Boş — uygulama gömülü yedek listeyi kullanıyor. "Yerleşik içeriği Firebase\'e yükle"ye bas.</span>'}`;
   if (!rows.length) { $('cc-list').innerHTML = '<div class="empty">Kayıt yok.</div>'; return; }
   $('cc-list').innerHTML = rows.slice(0, 150).map(([id, r]) => cc.editId === id
     ? `<div class="item"><div class="meta"><span class="badge">düzenleniyor</span></div>${c.fields.map(f => ccFieldHtml(f, cc.draft[f[0]], `cc.draft['${f[0]}']=this.value`, '', true)).join('')}${c.img ? `<div style="margin-bottom:.6rem">${cc.draft.img ? `<img src="${cc.draft.img}" class="lgthumb"> ` : ''}<input type="file" accept="image/png,image/jpeg" onchange="ccDraftImg(this)"></div>` : ''}<div class="actions"><button class="btn" onclick="ccSave('${id}', this)">Kaydet</button><button class="btn ghost" onclick="cc.editId=null;ccList()">Vazgeç</button></div></div>`
@@ -396,12 +399,20 @@ function ccValid(rec, isNew) {
   if (key === 'tf') return (rec.text && rec.text.length >= 8 && (rec.answer === 'doğru' || rec.answer === 'yanlış')) || 'Bilgi en az 8 karakter olmalı, cevap doğru/yanlış seçilmeli.';
   if (key === 'clueCats' || key === 'logoCats') return (rec.name && rec.name.length >= 2) || 'Kategori adı en az 2 karakter olmalı.';
   if (key === 'clues') return !!(rec.category && rec.clue1 && rec.clue2 && rec.info) || 'Kategori, 1. ipucu, 2. ipucu ve bilgi gerekli.';
+  if (key === 'pasa') return !!(rec.letter && rec.q && rec.answer) || 'Harf, soru ve cevap gerekli.';
   if (key === 'flag') return !!(rec.img && rec.answer) || 'Bayrak görseli yüklemeli ve doğru cevabı yazmalısın.';
   if (key === 'emoji') return !!(rec.emoji && rec.answer) || 'Emojiler ve doğru cevap gerekli.';
   if (key === 'tox') return !(isNaN(rec.max) || rec.max < 0 || rec.max > 10 || !rec.title) || 'En çok Nok sayısı 0–10 arası olmalı, başlık boş olamaz.';
   if (key === 'logos' && !rec.level && (isNew || (cc.editId || '').startsWith('all/'))) return 'Seviye (kolay / orta / zor) seçmelisin.';
   if (key === 'logos') return !(!rec.name || (!rec.img && !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(rec.domain)) || (rec.domain && !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(rec.domain))) || 'Marka adı gerekli; alan adı geçerli olmalı (örn. nike.com) ya da bir görsel yüklemelisin.';
   return rec.text && rec.text.length >= 8 ? true : 'Metin en az 8 karakter olmalı.';
+}
+// Pasaparola: cevap harfle uyuşmuyorsa uyar (engellemez)
+function ccWarn(rec) {
+  if (cc.key !== 'pasa') return '';
+  const lo = x => String(x).toLocaleLowerCase('tr'), L = lo(rec.letter), a = lo(rec.answer).replace(/\s+/g, ' ').trim();
+  if (rec.type === 'içerir') return a.includes(L) ? '' : 'Cevap “' + rec.answer + '” içinde “' + rec.letter + '” harfi geçmiyor. Yine de kaydedilsin mi?';
+  return a.startsWith(L) ? '' : 'Cevap “' + rec.answer + '” “' + rec.letter + '” harfiyle başlamıyor. Yine de kaydedilsin mi?';
 }
 function ccSimilar(rec, ownId) {
   if (cc.key !== 'comedy' && cc.key !== 'oknok' && cc.key !== 'tf') return '';
@@ -421,6 +432,7 @@ function ccAdd(btn) {
   const rec = ccClean(raw), ok = ccValid(rec, true); if (ok !== true) return alert(ok);
   if (ccDup(rec)) return alert('Bu kayıt (alan adı / marka / kategori) bu listede zaten var.');
   const sim = ccSimilar(rec); if (sim && !confirm('Benzer bir kayıt var, yine de eklensin mi?' + sim)) return;
+  const warn = ccWarn(rec); if (warn && !confirm(warn)) return;
   run(btn, () => db.ref(c.addPath || c.path).push(c.scalar ? rec.text : rec).then(() => { c.fields.forEach(f => { const el = $('cc-new-' + f[0]); if (el.tagName === 'SELECT') el.selectedIndex = 0; else el.value = ''; }); if (c.img) ccClearNew(); }), 'Eklendi ✅');
 }
 function ccEdit(id) { const r = ccRecs().find(e => e[0] === id)[1]; cc.draft = { ...r }; cc.editId = id; ccList(); }
@@ -429,6 +441,7 @@ function ccSave(id, btn) {
   const c = COLLS[cc.key], rec = ccClean(cc.draft), ok = ccValid(rec); if (ok !== true) return alert(ok);
   if (ccDup(rec, id)) return alert('Bu kayıt (alan adı / marka / kategori) bu listede zaten var.');
   const sim = ccSimilar(rec, id); if (sim && !confirm('Benzer bir kayıt var, yine de kaydedilsin mi?' + sim)) return;
+  const warn = ccWarn(rec); if (warn && !confirm(warn)) return;
   run(btn, () => db.ref(c.path + '/' + id).set(c.scalar ? rec.text : rec).then(() => { cc.editId = null; }), 'Kaydedildi ✅');
 }
 // Seviyesi olmayan eski logolara eski kuralla seviye atar: küçük marka → zor; büyük marka → Brandfetch'te symbol

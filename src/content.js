@@ -15,6 +15,8 @@ function flattenLogos(l) {
   return [...(l?.big || []).map(x => ({ ...x, big: true })), ...(l?.small || []).map(x => ({ ...x, big: false }))]
 }
 const LEVELS = ['kolay', 'orta', 'zor']
+// Pasaparola harfleri (Türk alfabesi, 29 harf)
+export const PASA_LETTERS = 'A B C Ç D E F G Ğ H I İ J K L M N O Ö P R S Ş T U Ü V Y Z'.split(' ')
 const fallback = {
   comedy: GAMES.comedy.cards,
   oknokQuestions: OKNOK_QUESTIONS,
@@ -24,6 +26,7 @@ const fallback = {
   flags: [],       // Ülke Bilmece · Bayrak: yalnızca admin'den yüklenenler (yerleşik bayraklar data/quiz.js'te)
   tf: TRUE_FALSE,
   emoji: EMOJI_COUNTRY,
+  pasa: [],        // Pasaparola soruları: yalnızca admin panelinden eklenir
   clues: [],       // 2 İpucu 1 Bilgi: yalnızca admin panelinden eklenir
   clueCats: [],
 }
@@ -58,6 +61,8 @@ function normalize(raw) {
   const emo = toList(raw?.quiz?.emoji).filter(q => q && q.emoji && q.answer)
     .map(q => ({ emoji: String(q.emoji), answer: String(q.answer), alts: String(q.alts || '').split(',').map(x => x.trim()).filter(Boolean), points: optNum(q.points, 1, 100), duration: optNum(q.duration, 5, 300) }))
   if (emo.length) out.emoji = [...fallback.emoji, ...emo]
+  out.pasa = toList(raw?.quiz?.pasa).filter(q => q && PASA_LETTERS.includes(q.letter) && q.q && q.answer)
+    .map(q => ({ letter: q.letter, type: q.type === 'içerir' ? 'içerir' : 'başlar', q: String(q.q), answer: String(q.answer) }))
   out.flags = toList(raw?.quiz?.flag).filter(q => q && q.img && q.answer)
     .map(q => ({ img: String(q.img), name: String(q.answer), alts: String(q.alts || '').split(',').map(x => x.trim()).filter(Boolean), points: optNum(q.points, 1, 100), duration: optNum(q.duration, 5, 300) }))
   const clues = toList(raw?.quiz?.clues).filter(q => q && q.category && q.clue1 && q.clue2 && q.info)

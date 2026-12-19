@@ -6,6 +6,7 @@ import SubmitQr from './components/SubmitQr.jsx'
 import LogoQuiz from './components/LogoQuiz.jsx'
 import OkNok from './components/OkNok.jsx'
 import Playlist from './components/Playlist.jsx'
+import Pasaparola from './components/Pasaparola.jsx'
 import SplashScreen from './components/SplashScreen.jsx'
 import { refreshContent } from './content.js'
 
@@ -83,6 +84,9 @@ export default function App() {
   if (view.name === 'playlist') {
     return <Playlist key={(view.joinCode || 'pl') + (view.only || '')} joinCode={view.joinCode} only={view.only} onHome={goHome} />
   }
+  if (view.name === 'pasa') {
+    return <Pasaparola onHome={goHome} />
+  }
   if (view.name === 'submitqr') {
     return <SubmitQr onHome={goHome} />
   }
@@ -92,6 +96,7 @@ export default function App() {
       onOpenLogoQuiz={() => open({ name: 'logoquiz' })}
       onOpenOkNok={() => open({ name: 'oknok' })}
       onOpenPlaylist={(only) => open({ name: 'playlist', only })}
+      onOpenPasa={() => open({ name: 'pasa' })}
       onOpenSubmit={() => open({ name: 'submitqr' })}
     />
   )

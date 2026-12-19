@@ -4,7 +4,7 @@ import { GAMES } from '../data/games.js'
 import { openPage } from '../publicUrl.js'
 import HowTo from './HowTo.jsx'
 
-export default function Home({ onOpenGame, onOpenLogoQuiz, onOpenOkNok, onOpenPlaylist, onOpenSubmit }) {
+export default function Home({ onOpenGame, onOpenLogoQuiz, onOpenOkNok, onOpenPlaylist, onOpenPasa, onOpenSubmit }) {
   const cardRefs = useRef([])
   const plusRef = useRef(null)
   const helpRef = useRef(null)
@@ -72,6 +72,7 @@ export default function Home({ onOpenGame, onOpenLogoQuiz, onOpenOkNok, onOpenPl
       desc: 'Hmm...',
     },
     { id: '__country__', handler: () => onOpenPlaylist('country'), borderColor: '#0ea5e944', emoji: '🌍', name: 'Ülke Bilmece', desc: 'Emojiden ya da bayraktan ülkeyi bul.' },
+    { id: '__pasa__', handler: onOpenPasa, borderColor: '#14b8a644', emoji: '🔤', name: 'Pasaparola', desc: 'Harf harf ilerle, süre bitmeden bil.' },
     { id: '__tf__', handler: () => onOpenPlaylist('tf'), borderColor: '#f9731644', emoji: '✅', name: 'Doğru / Yanlış', desc: 'Bu bilgi doğru mu, yanlış mı?' },
     { id: '__clues__', handler: () => onOpenPlaylist('clues'), borderColor: '#eab30844', emoji: '💡', name: '2 İpucu 1 Bilgi', desc: 'İki ipucundan 3. bilgiyi bul.' },
     { id: '__playlist__', handler: () => onOpenPlaylist(), borderColor: '#f59e0b44', emoji: '🎬', name: 'Playlist', desc: 'Bu oyunları tek listede, tek kodla oyna.' },

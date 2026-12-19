@@ -70,7 +70,7 @@ function useTick(active) {
 }
 
 // TV kumandası: Yukarı/Aşağı odağı sıradaki öğeye taşır; eylem satırlarındaki düğmeler arasında Sol/Sağ gezer
-function navKeys(e) {
+export function navKeys(e) {
   const k = e.key
   if (k !== 'ArrowUp' && k !== 'ArrowDown' && k !== 'ArrowLeft' && k !== 'ArrowRight') return
   const t = e.target
@@ -89,7 +89,7 @@ function navKeys(e) {
 }
 
 // Ayar satırı: Sol/Sağ değeri değiştirir, Tamam/Enter eylemi çalıştırır; fareyle de ◀ ▶ tıklanabilir
-function SetRow({ label, value, onLeft, onRight, onEnter, hint, autoFocus }) {
+export function SetRow({ label, value, onLeft, onRight, onEnter, hint, autoFocus }) {
   const act = (fn) => (ev) => { ev.stopPropagation(); fn && fn() }
   return (
     <div className="pl-row" tabIndex={0} data-nav data-stepper autoFocus={autoFocus}
