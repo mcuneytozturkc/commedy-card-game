@@ -324,7 +324,7 @@ function ccBuild() {
       <div class="meta" id="cc-info"></div>
       <div id="cc-msg" class="err"></div>
       <div id="cc-add"></div>
-      <div class="tabs" style="margin-top:.8rem"><input type="text" id="cc-q" placeholder="Ara…" oninput="ccList()" style="flex:1"></div>
+      <div class="tabs" style="margin-top:.8rem"><input type="text" id="cc-q" placeholder="Ara…" oninput="ccLimit=CC_PAGE;ccList()" style="flex:1"></div>
     </div>
     <div id="cc-list"></div>`;
   cc.built = true;
@@ -352,7 +352,7 @@ function ccLoadCats() {
 function ccOpen(key) {
   if (!cc.built) ccBuild();
   if (cc.ref) cc.ref.off('value', cc.cb);
-  cc.key = key; cc.editId = null; cc.data = {}; ccNewImg = '';
+  cc.key = key; cc.editId = null; cc.data = {}; ccNewImg = ''; ccLimit = CC_PAGE;
   Object.keys(COLLS).forEach(k => $('cc-tab-' + k).classList.toggle('sel', k === key));
   const c = COLLS[key];
   ccRenderAdd();
@@ -370,6 +370,8 @@ function ccRecs() {
   if (c.sort) arr = arr.sort(c.sort);
   return arr;
 }
+const CC_PAGE = 150; let ccLimit = CC_PAGE;   // listede bir seferde gösterilen kayıt sayısı ("Daha fazla göster" ile artar)
+function ccMore(all) { ccLimit = all ? Infinity : ccLimit + CC_PAGE; ccList(); }
 function ccList() {
   const c = COLLS[cc.key], q = normText($('cc-q').value), all = ccRecs();
   const rows = all.filter(([, r]) => !q || normText(c.fields.map(f => r[f[0]]).join(' ')).includes(q));
@@ -377,10 +379,10 @@ function ccList() {
   const noLevel = cc.key === 'logos' ? all.filter(([, r]) => !r.level).length : 0;
   $('cc-info').innerHTML = `<span class="badge">${all.length} kayıt</span>${q ? `<span class="badge">${rows.length} sonuç</span>` : ''}${cc.key === 'pasa' ? `<span class="badge ${missing.length ? 'gold' : 'ok'}">${PASA_LETTERS.length - missing.length} / ${PASA_LETTERS.length} harf için soru var${missing.length ? ' · eksik: ' + missing.join(' ') : ''}</span>` : ''}${noLevel ? `<span class="badge gold">${noLevel} logonun seviyesi atanmamış (eski kural geçerli)</span> <button class="btn ghost" onclick="ccAutoLevels(this)">🎯 Seviyesizlere otomatik seviye ata</button>` : ''}${all.length ? '' : '<span class="badge gold">Boş — uygulama gömülü yedek listeyi kullanıyor. "Yerleşik içeriği Firebase\'e yükle"ye bas.</span>'}`;
   if (!rows.length) { $('cc-list').innerHTML = '<div class="empty">Kayıt yok.</div>'; return; }
-  $('cc-list').innerHTML = rows.slice(0, 150).map(([id, r]) => cc.editId === id
+  $('cc-list').innerHTML = rows.slice(0, ccLimit).map(([id, r]) => cc.editId === id
     ? `<div class="item"><div class="meta"><span class="badge">düzenleniyor</span></div>${c.fields.map(f => ccFieldHtml(f, cc.draft[f[0]], `cc.draft['${f[0]}']=this.value`, '', true)).join('')}${c.img ? `<div style="margin-bottom:.6rem">${cc.draft.img ? `<img src="${cc.draft.img}" class="lgthumb"> ` : ''}<input type="file" accept="image/png,image/jpeg" onchange="ccDraftImg(this)"></div>` : ''}<div class="actions"><button class="btn" onclick="ccSave('${id}', this)">Kaydet</button><button class="btn ghost" onclick="cc.editId=null;ccList()">Vazgeç</button></div></div>`
     : `<div class="item">${c.img ? ccThumb(r) : ''}<div class="txt">${esc(c.title(r))}</div><div class="meta" style="margin:.3rem 0 0">${esc(c.sub(r) || '')}${c.img && r.img && !c.imgRequired ? ' <span class="badge ok">🖼️ yüklenen görsel</span>' : ''}</div><div class="actions"><button class="btn ghost" onclick="ccEdit('${id}')">✏️ Düzenle</button>${c.img ? `<label class="btn ghost" style="cursor:pointer;display:inline-block"><span class="lbl">🖼️ ${c.imgReplace}</span><input type="file" accept="image/png,image/jpeg" style="display:none" onchange="ccReplaceImg('${id}', this)"></label>${r.img && !c.imgRequired ? `<button class="btn ghost" onclick="ccRemoveImg('${id}', this)">Görseli kaldır</button>` : ''}` : ''}<button class="btn no" onclick="ccDel('${id}', this)">🗑️ Sil</button></div></div>`).join('')
-    + (rows.length > 150 ? `<div class="empty">İlk 150 kayıt gösteriliyor — aramayı daralt.</div>` : '');
+    + (rows.length > ccLimit ? `<div class="empty">${ccLimit} / ${rows.length} kayıt gösteriliyor.<div style="margin-top:.6rem"><button class="tab" onclick="ccMore()">⬇ ${Math.min(CC_PAGE, rows.length - ccLimit)} kayıt daha göster</button> <button class="tab" onclick="ccMore(true)">Tümünü göster (${rows.length})</button></div></div>` : '');
 }
 function ccClean(rec) {
   const out = {};
