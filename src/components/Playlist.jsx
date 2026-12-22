@@ -5,7 +5,7 @@ import Navbar from './Navbar.jsx'
 import QrCode from './QrCode.jsx'
 import { playlistJoinUrl } from '../publicUrl.js'
 import { db } from '../firebase.js'
-import { getContent, refreshContent } from '../content.js'
+import { getContent, refreshContent, PASA_LETTERS } from '../content.js'
 import LogoImg, { pickForTier, brandfetchId } from './LogoImg.jsx'
 import { shuffle } from '../confetti.js'
 import { FLAGS } from '../data/quiz.js'
@@ -21,6 +21,7 @@ const KINDS = {
   flag:  { emoji: '🏳️', label: 'Ülke Bilmece · Bayrak', prompt: 'Bu hangi ülkenin bayrağı?',        qtype: 'text', dur: 15, pts: 10, n: 5 },
   emoji: { emoji: '🧩', label: 'Ülke Bilmece · Emoji',  prompt: 'Emojiler hangi ülkeyi anlatıyor?', qtype: 'text', dur: 20, pts: 10, n: 5 },
   clues: { emoji: '💡', label: '2 İpucu 1 Bilgi', prompt: 'İki ipucundan 3. bilgiyi bul',     qtype: 'text', dur: 30, pts: 10, n: 5 },
+  pasa:  { emoji: '🔤', label: 'Pasaparola', prompt: 'Harfe uygun cevabı bul', qtype: 'text', dur: 20, pts: 10, n: 29 },
   tf:    { emoji: '✅', label: 'Doğru / Yanlış', prompt: 'Bu bilgi doğru mu, yanlış mı?',     qtype: 'tf',   dur: 15, pts: 10, n: 8 },
 }
 // Ana ekrandaki tek "Ülke Bilmece" oyunu: sunucu kurulumda emojiden mi bayraktan mı bilineceğini seçer
@@ -155,6 +156,16 @@ export default function Playlist({ onHome, joinCode, only }) {
   const running = data?.status === 'play' && phase === 'answering' && !paused
   useTick(data?.status === 'play')
 
+  // Pasaparola: harfin süresi bitince cevaplar kendiliğinden açılır (sunucu ✅/❌ ile düzeltebilir)
+  const autoRev = useRef(-1)
+  useEffect(() => {
+    if (phase === 'answering') autoRev.current = -1
+    if (role !== 'host' || data?.status !== 'play' || phase !== 'timeup') return
+    if (questions[data.qi]?.kind !== 'pasa' || autoRev.current === data.qi) return
+    autoRev.current = data.qi
+    hostReveal()
+  })
+
   // Sunucu: süre dolunca otomatik "Süre bitti"
   const timeupSent = useRef(-1)
   useEffect(() => {
@@ -200,6 +211,13 @@ export default function Playlist({ onHome, joinCode, only }) {
         const pool = content.clues.filter(c => !r.cat || c.category === r.cat)
         if (!pool.length) { setErr('2 İpucu 1 Bilgi için seçili kategoride soru yok (admin panelinden ekle).'); return null }
         shuffle(pool).slice(0, r.n).forEach(c => out.push({ ...base, ...dflt(c), clue1: c.clue1, clue2: c.clue2, category: c.category, answer: c.info, accept: [c.info, ...(c.alts || [])] }))
+      } else if (r.kind === 'pasa') {
+        // Seçili kategoriden (boşsa hepsinden) her harf için bir soru: A'dan Z'ye sırayla
+        const pool = content.pasa.filter(x => !r.cat || x.cat === r.cat)
+        const letters = PASA_LETTERS.filter(l => pool.some(x => x.letter === l))
+        if (!letters.length) { setErr(r.cat ? `Pasaparola: “${r.cat}” kategorisinde soru yok.` : 'Pasaparola için soru yok. Admin panelinden “Pasaparola · Sorular” sekmesine soru ekle.'); return null }
+        letters.forEach(l => { const x = shuffle(pool.filter(y => y.letter === l))[0]
+          out.push({ ...base, ...dflt(x), letter: l, ptype: x.type, q: x.q, category: r.cat || x.cat || '', answer: x.answer, accept: [x.answer, ...(x.alts || [])] }) })
       } else if (r.kind === 'tf') {
         shuffle(content.tf).slice(0, r.n).forEach(t => out.push({ ...base, ...dflt(t), text: t.text, tfAnswer: t.answer, answer: t.answer ? 'DOĞRU' : 'YANLIŞ' }))
       }
@@ -231,7 +249,8 @@ export default function Playlist({ onHome, joinCode, only }) {
   function showQuestion(i) {
     const k = questions[i]
     return update(sessionRef.current, {
-      qi: i, phase: 'answering', qtype: k.qtype, roundTitle: KINDS[k.kind].emoji + ' ' + KINDS[k.kind].label + (k.category ? ' · ' + k.category : ''),
+      qi: i, phase: 'answering', qtype: k.qtype, roundTitle: KINDS[k.kind].emoji + ' ' + KINDS[k.kind].label + (k.kind === 'pasa' ? ' · ' + k.letter : k.category ? ' · ' + k.category : ''),
+      letter: k.kind === 'pasa' ? k.letter : null, ptype: k.kind === 'pasa' ? k.ptype : null,
       points: k.points, duration: k.duration, endsAt: nowMs() + k.duration * 1000, pausedLeft: null, answers: null, reveal: null,
     })
   }
@@ -355,6 +374,7 @@ export default function Playlist({ onHome, joinCode, only }) {
             const cycle = (list, cur, d) => list[(list.indexOf(cur) + d + list.length) % list.length]
             const cats = ['', ...getContent().clueCats]
             const lcats = ['', ...getContent().logoCats]
+            const pcats = ['', ...getContent().pasaCats]
             const logoCount = c => getContent().logos.filter(l => !c || l.cat === c).length
             const move = (i, d) => setRounds(rs => { const a = [...rs]; const j = i + d; if (j < 0 || j >= a.length) return rs; [a[i], a[j]] = [a[j], a[i]]; return a })
             return (
@@ -377,7 +397,9 @@ export default function Playlist({ onHome, joinCode, only }) {
                             onLeft={() => upd(i, { kind: r.kind === 'emoji' ? 'flag' : 'emoji', dur: KINDS[r.kind === 'emoji' ? 'flag' : 'emoji'].dur, pts: KINDS[r.kind === 'emoji' ? 'flag' : 'emoji'].pts })}
                             onRight={() => upd(i, { kind: r.kind === 'emoji' ? 'flag' : 'emoji', dur: KINDS[r.kind === 'emoji' ? 'flag' : 'emoji'].dur, pts: KINDS[r.kind === 'emoji' ? 'flag' : 'emoji'].pts })} />
                         )}
-                        <SetRow autoFocus={!!only} label="Soru sayısı" value={r.n} onLeft={() => upd(i, { n: step(r.n, -1, 1, 30) })} onRight={() => upd(i, { n: step(r.n, 1, 1, 30) })} />
+                        {r.kind === 'pasa' && <SetRow autoFocus label="Kategori" value={r.cat ? `${r.cat} (${getContent().pasa.filter(q => q.cat === r.cat).length} soru)` : `Karışık (${getContent().pasa.length} soru)`}
+                          onLeft={() => upd(i, { cat: cycle(pcats, r.cat, -1) })} onRight={() => upd(i, { cat: cycle(pcats, r.cat, 1) })} />}
+                        {r.kind !== 'pasa' && <SetRow autoFocus={!!only} label="Soru sayısı" value={r.n} onLeft={() => upd(i, { n: step(r.n, -1, 1, 30) })} onRight={() => upd(i, { n: step(r.n, 1, 1, 30) })} />}
                         <SetRow label="Süre" value={r.dur + ' sn'} onLeft={() => upd(i, { dur: step(r.dur, -5, 5, 300) })} onRight={() => upd(i, { dur: step(r.dur, 5, 5, 300) })} />
                         <SetRow label="Puan" value={r.pts} onLeft={() => upd(i, { pts: step(r.pts, -5, 5, 100) })} onRight={() => upd(i, { pts: step(r.pts, 5, 5, 100) })} />
                         {r.kind === 'logo' && <SetRow label="Seviye" value={DIFFS[r.diff]} onLeft={() => upd(i, { diff: cycle(Object.keys(DIFFS), r.diff, -1) })} onRight={() => upd(i, { diff: cycle(Object.keys(DIFFS), r.diff, 1) })} />}
@@ -508,6 +530,12 @@ export default function Playlist({ onHome, joinCode, only }) {
               {k.kind === 'flag' && <img src={k.flagImg || `https://flagcdn.com/w640/${k.flag}.png`} alt="bayrak" style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 8 }} />}
               {k.kind === 'emoji' && <div className="pl-emoji">{k.emoji}</div>}
               {k.kind === 'tf' && <div className="pl-text">{k.text}</div>}
+              {k.kind === 'pasa' && (
+                <div className="pl-pasa">
+                  <div className="pl-pasa-head"><span className="pl-pasa-letter">{k.letter}</span><span>{k.ptype === 'içerir' ? 'harfini içerir' : 'ile başlar'}</span></div>
+                  <div className="pl-text">{k.q}</div>
+                </div>
+              )}
               {k.kind === 'clues' && (
                 <div className="pl-clues">
                   <div className="pl-clue"><b>1. İpucu</b>{k.clue1}</div>
@@ -598,8 +626,9 @@ export default function Playlist({ onHome, joinCode, only }) {
           <span className={timerCls}>{phase === 'answering' ? (paused ? '⏸ ' : '⏱ ') + secs : timeUp ? '⏰ Süre bitti' : ''}</span>
         </div>
         <div className="logo-frame pl-frame-phone" style={{ flexDirection: 'column', gap: 6, textAlign: 'center' }}>
-          <div style={{ fontSize: 54 }}>📺</div>
-          <div style={{ fontSize: 15, fontWeight: 700 }}>Soruya ekrandan bak</div>
+          {data?.letter
+            ? <><div className="pl-pasa-letter big">{data.letter}</div><div style={{ fontSize: 15, fontWeight: 700 }}>{data.ptype === 'içerir' ? 'harfini içerir' : 'ile başlar'} · soruya ekrandan bak</div></>
+            : <><div style={{ fontSize: 54 }}>📺</div><div style={{ fontSize: 15, fontWeight: 700 }}>Soruya ekrandan bak</div></>}
         </div>
         {!revealed && data?.qtype === 'text' && (
           <div className="lq-guess-row">

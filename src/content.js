@@ -27,6 +27,7 @@ const fallback = {
   tf: TRUE_FALSE,
   emoji: EMOJI_COUNTRY,
   pasa: [],        // Pasaparola soruları: yalnızca admin panelinden eklenir
+  pasaCats: [],
   clues: [],       // 2 İpucu 1 Bilgi: yalnızca admin panelinden eklenir
   clueCats: [],
 }
@@ -62,7 +63,8 @@ function normalize(raw) {
     .map(q => ({ emoji: String(q.emoji), answer: String(q.answer), alts: String(q.alts || '').split(',').map(x => x.trim()).filter(Boolean), points: optNum(q.points, 1, 100), duration: optNum(q.duration, 5, 300) }))
   if (emo.length) out.emoji = [...fallback.emoji, ...emo]
   out.pasa = toList(raw?.quiz?.pasa).filter(q => q && PASA_LETTERS.includes(q.letter) && q.q && q.answer)
-    .map(q => ({ letter: q.letter, type: q.type === 'içerir' ? 'içerir' : 'başlar', q: String(q.q), answer: String(q.answer) }))
+    .map(q => ({ letter: q.letter, type: q.type === 'içerir' ? 'içerir' : 'başlar', q: String(q.q), answer: String(q.answer), cat: q.cat ? String(q.cat) : '', alts: String(q.alts || '').split(',').map(x => x.trim()).filter(Boolean), points: optNum(q.points, 1, 100), duration: optNum(q.duration, 5, 300) }))
+  out.pasaCats = [...new Set([...toList(raw?.quiz?.pasaCats).map(c => c && c.name).filter(Boolean), ...out.pasa.map(q => q.cat).filter(Boolean)])]
   out.flags = toList(raw?.quiz?.flag).filter(q => q && q.img && q.answer)
     .map(q => ({ img: String(q.img), name: String(q.answer), alts: String(q.alts || '').split(',').map(x => x.trim()).filter(Boolean), points: optNum(q.points, 1, 100), duration: optNum(q.duration, 5, 300) }))
   const clues = toList(raw?.quiz?.clues).filter(q => q && q.category && q.clue1 && q.clue2 && q.info)

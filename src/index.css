@@ -820,31 +820,8 @@ input:focus-visible {
 .lq-btn:focus-visible, .mk-btn:focus-visible, .pl-adj:focus-visible, .pl-tf-btn:focus-visible { outline:3px solid var(--accent2); outline-offset:2px; }
 @media (min-width: 1200px) { .pl-row { padding:16px 18px; } .pl-row-label { font-size:18px; } .pl-row-val { font-size:20px; } .pl-setup { max-width: 680px; } }
 
-/* ── Pasaparola ── */
-.pp-screen { padding: calc(var(--nav-h) + 6px) 16px 14px; gap: 8px; align-items: center; }
-.pp-boards { display: flex; gap: 12px; justify-content: center; width: 100%; }
-.pp-board { width: min(44vw, calc(100vh - 330px), 420px); min-width: 180px; border-radius: 22px; padding: 4px; background: var(--surface); border: 3px solid var(--border); opacity: .72; transition: opacity .2s, border-color .2s, box-shadow .2s; }
-.pp-board.active { opacity: 1; border-color: var(--pc); box-shadow: 0 0 26px color-mix(in srgb, var(--pc) 55%, transparent); }
-.pp-board svg { width: 100%; display: block; }
-.pp-l circle { fill: var(--surface2); stroke: #3a3a66; stroke-width: 2; }
-.pp-l text { fill: #fff; font-size: 14px; font-weight: 800; text-anchor: middle; dominant-baseline: middle; font-family: inherit; }
-.pp-l.ok circle { fill: #16a34a; stroke: #4ade80; }
-.pp-l.bad circle { fill: #dc2626; stroke: #f87171; }
-.pp-l.pass circle { fill: #ca8a04; stroke: #facc15; }
-.pp-l.cur circle { stroke: #fff; stroke-width: 3.5; }
-.pp-l.cur text { font-size: 17px; }
-.pp-time { fill: #fff; font-size: 54px; font-weight: 900; text-anchor: middle; font-family: inherit; }
-.pp-name { fill: var(--pc); font-size: 22px; font-weight: 800; text-anchor: middle; font-family: inherit; }
-.pp-score { fill: #cfcfee; font-size: 20px; font-weight: 700; text-anchor: middle; font-family: inherit; }
-.pp-qcard { width: min(100%, 900px); background: var(--surface); border: 3px solid var(--pc); border-radius: 18px; padding: 10px 20px; text-align: center; position: relative; }
-.pp-qhead { display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--text-muted); font-weight: 700; font-size: 17px; }
-.pp-letter { background: var(--pc); color: #fff; border-radius: 12px; min-width: 42px; padding: 0 10px; font-size: 28px; font-weight: 900; }
-.pp-turn { margin-left: auto; color: var(--pc); font-weight: 800; }
-.pp-qtext { font-size: clamp(18px, 2.6vw, 30px); font-weight: 800; margin: 6px 0 2px; line-height: 1.25; }
-.pp-answer { font-size: clamp(17px, 2.3vw, 26px); color: #86efac; margin-top: 4px; }
-.pp-paused { position: absolute; inset: 0; background: rgba(8,8,20,.82); border-radius: 15px; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 900; }
-.pp-screen .pp-actions { flex-direction: row; max-width: 900px; flex-wrap: wrap; }
-.pp-screen .pp-actions button { flex: 1 1 0; min-width: 120px; padding: 11px 8px; font-size: 16px; }
-.pp-screen .pp-actions2 button { padding: 7px 8px; font-size: 14px; }
-.pp-bad { background: #b91c1c; color: #fff; border: none; }
-.pp-actions button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+/* ── Pasaparola (Playlist içinde) ── */
+.pl-pasa { width: 100%; text-align: center; padding: 10px 14px; }
+.pl-pasa-head { display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--text-muted); font-weight: 700; font-size: 18px; }
+.pl-pasa-letter { background: var(--accent); color: #fff; border-radius: 14px; min-width: 52px; padding: 2px 12px; font-size: 38px; font-weight: 900; line-height: 1.2; }
+.pl-pasa-letter.big { font-size: 56px; min-width: 76px; }
