@@ -26,8 +26,8 @@ const KINDS = {
 }
 // Ana ekrandaki tek "Ülke Bilmece" oyunu: sunucu kurulumda emojiden mi bayraktan mı bilineceğini seçer
 const COUNTRY = { emoji: '🌍', label: 'Ülke Bilmece' }
-const DEFAULT_ROUNDS = ['logo', 'flag', 'emoji', 'clues', 'tf'].map(k => ({ uid: k, cat: '', kind: k, on: k !== 'clues', n: KINDS[k].n, dur: KINDS[k].dur, pts: KINDS[k].pts, diff: 'kolay' }))
-const DIFFS = { kolay: '😊 Kolay', orta: '😤 Orta', zor: '🔥 Zor' }
+const DEFAULT_ROUNDS = ['logo', 'flag', 'emoji', 'clues', 'tf'].map(k => ({ uid: k, cat: '', kind: k, on: k !== 'clues', n: KINDS[k].n, dur: KINDS[k].dur, pts: KINDS[k].pts, diff: k === 'logo' ? 'hepsi' : 'kolay' }))
+const DIFFS = { kolay: '😊 Kolay', orta: '😤 Orta', zor: '🔥 Zor', hepsi: '🎲 Karışık' }
 const HOST_KEY = 'ys_pl_host'
 const ME_KEY = 'ys_pl_me'
 
@@ -385,7 +385,7 @@ export default function Playlist({ onHome, joinCode, only }) {
                   <div className="pl-round" key={r.uid}>
                     {!only && (
                       <SetRow autoFocus={i === 0} label={KINDS[r.kind].emoji + ' ' + KINDS[r.kind].label}
-                        hint={r.kind === 'clues' && r.cat ? r.cat : undefined}
+                        hint={(r.kind === 'clues' || r.kind === 'logo') && r.cat ? r.cat : undefined}
                         value={r.on ? '✔ AÇIK' : '✖ KAPALI'}
                         onEnter={() => upd(i, { on: !r.on })}
                         onLeft={i > 0 ? () => move(i, -1) : undefined} onRight={i < rounds.length - 1 ? () => move(i, 1) : undefined} />
@@ -407,12 +407,13 @@ export default function Playlist({ onHome, joinCode, only }) {
                           onLeft={() => upd(i, { cat: cycle(lcats, r.cat, -1) })} onRight={() => upd(i, { cat: cycle(lcats, r.cat, 1) })} />}
                         {r.kind === 'clues' && <SetRow label="Kategori" value={r.cat ? `${r.cat} (${getContent().clues.filter(q => q.category === r.cat).length})` : 'Karışık'}
                           onLeft={() => upd(i, { cat: cycle(cats, r.cat, -1) })} onRight={() => upd(i, { cat: cycle(cats, r.cat, 1) })} />}
-                        {r.kind === 'clues' && rounds.filter(x => x.kind === 'clues').length > 1 && <SetRow label="🗑 Bu turu kaldır" value="Tamam" onEnter={() => setRounds(rs => rs.filter((_, j) => j !== i))} />}
+                        {(r.kind === 'clues' || r.kind === 'logo') && rounds.filter(x => x.kind === r.kind).length > 1 && <SetRow label="🗑 Bu turu kaldır" value="Tamam" onEnter={() => setRounds(rs => rs.filter((_, j) => j !== i))} />}
                       </>
                     )}
                   </div>
                 ))}
                 {!only && <SetRow label="➕ Başka kategoriyle 2 İpucu 1 Bilgi turu ekle" value="Tamam" onEnter={() => setRounds(rs => [...rs, { uid: 'clues' + Date.now(), cat: '', kind: 'clues', on: true, n: KINDS.clues.n, dur: KINDS.clues.dur, pts: KINDS.clues.pts, diff: 'kolay' }])} />}
+                {!only && <SetRow label="➕ Başka kategoriyle Logo Bilmece turu ekle" value="Tamam" onEnter={() => setRounds(rs => [...rs, { uid: 'logo' + Date.now(), cat: '', kind: 'logo', on: true, n: KINDS.logo.n, dur: KINDS.logo.dur, pts: KINDS.logo.pts, diff: 'hepsi' }])} />}
                 {rounds.some(r => r.kind === 'clues' && r.on) && !getContent().clues.length && <div className="lq-info" style={{ fontSize: 12 }}>💡 2 İpucu 1 Bilgi için admin panelinden kategori ve soru eklemelisin.</div>}
                 <button className="lq-btn lq-btn-primary" data-nav onClick={createSession} disabled={busy} style={{ marginTop: 10 }}>{busy ? 'Hazırlanıyor…' : 'Oturum Oluştur'}</button>
               </div>

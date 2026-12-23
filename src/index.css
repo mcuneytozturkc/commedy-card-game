@@ -458,6 +458,7 @@ body {
 .diff-btn.sel-easy, .diff-btn.sel-kolay { border-color:#22c55e; background:rgba(34,197,94,.15);  color:#22c55e; }
 .diff-btn.sel-medium, .diff-btn.sel-orta { border-color:#f59e0b; background:rgba(245,158,11,.15); color:#f59e0b; }
 .diff-btn.sel-hard, .diff-btn.sel-zor { border-color:#ef4444; background:rgba(239,68,68,.15);  color:#ef4444; }
+.diff-btn.sel-hepsi { border-color:#a855f7; background:rgba(168,85,247,.15); color:#a855f7; }
 .lq-input { width:100%; padding:13px 16px; border-radius:12px; border:2px solid var(--border); background:var(--surface2); color:var(--text); font-size:15px; outline:none; margin-bottom:14px; }
 .lq-input:focus { border-color: var(--accent2); }
 .lq-code-input { width:100%; padding:16px; border-radius:12px; border:2px solid var(--border); background:var(--surface2); color:var(--text); font-size:28px; font-weight:800; text-align:center; letter-spacing:8px; text-transform:uppercase; outline:none; margin-bottom:16px; }

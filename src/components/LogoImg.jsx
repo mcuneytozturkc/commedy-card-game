@@ -54,18 +54,18 @@ export function tierOf(l) {
 // `logos` düz listedir. Seçilen seviye (ve varsa kategori) için, gerçekten yüklenen n markayı bulur.
 export async function pickForTier(logos, tier, n = 25, cat = '') {
   const pool = logos
-    .filter(l => (!cat || l.cat === cat) && (l.level ? l.level === tier : (tier === 'zor' ? !l.big : !!l.big)))
+    .filter(l => (!cat || l.cat === cat) && (tier === 'hepsi' || (l.level ? l.level === tier : (tier === 'zor' ? !l.big : !!l.big))))
     .sort(() => Math.random() - 0.5)
   const found = []
   for (let i = 0; i < pool.length && found.length < n; i += 30) {
     const res = await Promise.all(pool.slice(i, i + 30).map(l => resolveLogo(l)))
-    for (const r of res) if (r && tierOf(r) === tier) found.push(r)
+    for (const r of res) if (r && (tier === 'hepsi' || tierOf(r) === tier)) found.push(r)
   }
   return found.slice(0, n)
 }
 // Kategori ve seviyeye uyan kayıt sayısı (yüklenebilirlik denetlenmeden; ekranda "kaç soru var" bilgisi için)
 export function countLogos(logos, tier, cat = '') {
-  return logos.filter(l => (!cat || l.cat === cat) && (l.level ? l.level === tier : (tier === 'zor' ? !l.big : !!l.big))).length
+  return logos.filter(l => (!cat || l.cat === cat) && (tier === 'hepsi' || (l.level ? l.level === tier : (tier === 'zor' ? !l.big : !!l.big)))).length
 }
 
 // Oturum verisinde (Firebase) görsel taşınmaz; sunucu ekranı yüklenen görseli içerikten ad + alan adıyla bulur.

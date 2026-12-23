@@ -8,10 +8,13 @@ import { db } from '../firebase.js'
 import { getContent, refreshContent } from '../content.js'
 import LogoImg, { pickForTier, brandfetchId, countLogos } from './LogoImg.jsx'
 import { shuffle } from '../confetti.js'
+import { norm } from './Playlist.jsx'
 import SplashScreen from './SplashScreen.jsx'
 
-const DIFF_LABEL  = { kolay: '😊 Kolay', orta: '😤 Orta', zor: '🔥 Zor' }
-const DIFF_BADGE  = { kolay: 'db-easy',  orta: 'db-medium', zor: 'db-hard' }
+const DIFF_LABEL  = { kolay: '😊 Kolay', orta: '😤 Orta', zor: '🔥 Zor', hepsi: '🎲 Karışık' }
+const DIFF_BADGE  = { kolay: 'db-easy',  orta: 'db-medium', zor: 'db-hard', hepsi: 'db-medium' }
+// Logonun kendi puanı / süresi (admin panelinden); girilmemişse bu varsayılanlar
+const DEF_PTS = 10, DEF_DUR = 20
 
 function genCode() { return Math.random().toString(36).substr(2, 6).toUpperCase() }
 
@@ -48,6 +51,31 @@ export default function LogoQuiz({ onHome, joinCode }) {
   const sessionRef  = useRef(null)
 
   useEffect(() => { refreshContent() }, [])
+
+  // Sunucu saati (oyuncuların saatleri farklı olsa da süre herkeste aynı bitsin)
+  const srvOff = useRef(0)
+  useEffect(() => {
+    const un = onValue(ref(db, '.info/serverTimeOffset'), s => { srvOff.current = s.val() || 0 })
+    return () => un()
+  }, [])
+  const nowMs = () => Date.now() + srvOff.current
+  const [, setTick] = useState(0)
+  const timedOut = useRef('')
+  const dataRef = useRef(null), revealRef = useRef(null)
+  // Her logonun süresi: dolunca sunucu logoyu kendiliğinden açar, oyuncular tahmin gönderemez
+  useEffect(() => {
+    if (!joined || !role) return
+    const id = setInterval(() => {
+      const d = dataRef.current
+      if (!d || !['active', 'guessing'].includes(d.status)) return
+      setTick(t => t + 1)
+      if (role === 'host' && d.endsAt && nowMs() >= d.endsAt) {
+        const k = code + ':' + (d.logoIndex || 0)
+        if (timedOut.current !== k) { timedOut.current = k; revealRef.current && revealRef.current() }
+      }
+    }, 250)
+    return () => clearInterval(id)
+  }, [joined, role, code]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Online/offline listener
   useEffect(() => {
@@ -209,7 +237,7 @@ export default function LogoQuiz({ onHome, joinCode }) {
               {sourcePicker()}
               <div className="setup-label" style={{ marginBottom: 10, textAlign: 'left' }}>Zorluk seç</div>
               <div className="diff-row" style={{ marginBottom: 20 }}>
-                {['kolay', 'orta', 'zor'].map(d => (
+                {['kolay', 'orta', 'zor', 'hepsi'].map(d => (
                   <button key={d} className={'diff-btn' + (diff === d ? ' sel-' + d : '')} onClick={() => setDiff(d)}>
                     {DIFF_LABEL[d]}
                   </button>
@@ -315,7 +343,7 @@ export default function LogoQuiz({ onHome, joinCode }) {
     const c = genCode()
     const list = await loadTier(onlineDiff)
     if (!list.length) return
-    const shuffled = shuffle(list).map(l => ({ name: l.name, domain: l.domain || '', type: l.type }))
+    const shuffled = shuffle(list).map(l => ({ name: l.name, domain: l.domain || '', type: l.type, points: l.points || DEF_PTS, duration: l.duration || DEF_DUR }))
     cleanupOldSessions()
     setMyName(name); setRole('host'); setCode(c)
     set(ref(db, 'sessions/' + c), {
@@ -324,18 +352,41 @@ export default function LogoQuiz({ onHome, joinCode }) {
     }).then(() => { setJoined(true); subscribe(c) })
       .catch(e => setErr('Firebase hatası: ' + e.message))
   }
-  function hostStart()  { update(sessionRef.current, { status: 'active', logoIndex: 0 }) }
-  function hostReveal() { set(ref(db, 'sessions/' + code + '/status'), 'revealing') }
-  function hostMark(player, correct) {
-    set(ref(db, 'sessions/' + code + '/guesses/' + player + '/correct'), correct)
-    if (correct) runTransaction(ref(db, 'sessions/' + code + '/players/' + player + '/score'), s => (s || 0) + 1)
+  const endsFor = l => nowMs() + ((l && l.duration) || DEF_DUR) * 1000
+  function hostStart()  { update(sessionRef.current, { status: 'active', logoIndex: 0, endsAt: endsFor((data?.logos || [])[0]) }) }
+  // Logo açılırken tahminler otomatik değerlendirilir (adı doğru yazan ✅, diğerleri ❌); sunucu ✅/❌ ile düzeltebilir.
+  function hostReveal() {
+    const d = data || {}
+    const l = (d.logos || [])[d.logoIndex || 0]
+    const pts = (l && l.points) || DEF_PTS
+    const upd = { status: 'revealing' }
+    Object.entries(d.guesses || {}).forEach(([p, g]) => {
+      if (!g || !g.submitted || g.correct === true || g.correct === false) return
+      const ok = !!l && norm(g.text) === norm(l.name)
+      upd['guesses/' + p + '/correct'] = ok
+      if (ok) upd['players/' + p + '/score'] = ((d.players || {})[p]?.score || 0) + pts
+    })
+    update(sessionRef.current, upd)
   }
+  // Elle düzeltme: puan, logonun kendi puanı kadar eklenir/geri alınır
+  function hostMark(player, correct) {
+    const d = data || {}
+    const l = (d.logos || [])[d.logoIndex || 0]
+    const pts = (l && l.points) || DEF_PTS
+    const was = (d.guesses || {})[player]?.correct === true
+    const delta = (correct ? pts : 0) - (was ? pts : 0)
+    update(sessionRef.current, {
+      ['guesses/' + player + '/correct']: correct,
+      ['players/' + player + '/score']: Math.max(0, ((d.players || {})[player]?.score || 0) + delta),
+    })
+  }
+  revealRef.current = hostReveal; dataRef.current = data
   function hostNext() {
     get(sessionRef.current).then(snap => {
       const d = snap.val()
       const next = (d.logoIndex || 0) + 1
       if (next >= (d.logos || []).length) { hostEnd(); return }
-      update(sessionRef.current, { logoIndex: next, status: 'guessing', guesses: {} })
+      update(sessionRef.current, { logoIndex: next, status: 'guessing', guesses: {}, endsAt: endsFor((d.logos || [])[next]) })
     })
   }
   function hostEnd() { set(ref(db, 'sessions/' + code + '/status'), 'ended') }
@@ -357,6 +408,7 @@ export default function LogoQuiz({ onHome, joinCode }) {
   function submitGuess() {
     const txt = guessInput.trim()
     if (!txt) return
+    if (data?.endsAt && nowMs() >= data.endsAt) return
     set(ref(db, 'sessions/' + code + '/guesses/' + myName), { text: txt, submitted: true, correct: null })
   }
 
@@ -381,7 +433,7 @@ export default function LogoQuiz({ onHome, joinCode }) {
             <p>Oturum oluştur — oyuncular QR kodu okutup ya da kodu girerek telefonundan katılır.</p>
             {sourcePicker()}
             <div className="diff-row">
-              {['kolay', 'orta', 'zor'].map(d => (
+              {['kolay', 'orta', 'zor', 'hepsi'].map(d => (
                 <button key={d} className={'diff-btn' + (onlineDiff === d ? ' sel-' + d : '')} onClick={() => setOnlineDiff(d)}>
                   {DIFF_LABEL[d]}
                 </button>
@@ -416,6 +468,9 @@ export default function LogoQuiz({ onHome, joinCode }) {
   const oLogo   = onlineLogos[oIdx]
   const guesses = data?.guesses || {}
   const revealed2 = status === 'revealing'
+  const oPts  = (oLogo && oLogo.points) || DEF_PTS
+  const secsLeft = data?.endsAt ? Math.max(0, Math.ceil((data.endsAt - nowMs()) / 1000)) : null
+  const timeUp = !revealed2 && secsLeft === 0
 
   // Scores / ended
   if (status === 'ended') {
@@ -501,8 +556,12 @@ export default function LogoQuiz({ onHome, joinCode }) {
             <span className={'diff-badge-sm ' + DIFF_BADGE[data.difficulty]}>{DIFF_LABEL[data.difficulty]}</span>
             {oLogo && <LogoImg logo={oLogo} />}
           </div>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginBottom: 8, fontWeight: 800 }}>
+            <span className="lq-chip">⭐ {oPts} puan</span>
+            {!revealed2 && secsLeft != null && <span className="lq-chip" style={secsLeft <= 5 ? { color: '#fca5a5' } : undefined}>⏱ {secsLeft} sn</span>}
+          </div>
           <div style={{ textAlign: 'center', color: 'var(--text-muted)', marginBottom: 14, fontSize: 14 }}>
-            {revealed2 ? 'Logoyu gördünüz — tahminleri işaretleyin' : 'Oyuncular tahmin giriyor…'}
+            {revealed2 ? 'Logo açıldı — tahminler otomatik değerlendirildi, gerekirse ✅/❌ ile düzelt' : 'Oyuncular tahmin giriyor…'}
           </div>
           <div className="guesses-box">
             <div className="gb-title"><span>Tahminler</span><span>{submitted}/{onlinePlayers.length} gönderdi</span></div>
@@ -574,11 +633,15 @@ export default function LogoQuiz({ onHome, joinCode }) {
           <span className={'diff-badge-sm ' + DIFF_BADGE[data.difficulty]}>{DIFF_LABEL[data.difficulty]}</span>
           <div style={{ fontSize: 54 }}>📺</div>
           <div style={{ fontSize: 15, fontWeight: 700 }}>Logoya ekrandan bak</div>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'center', fontWeight: 800 }}>
+            <span className="lq-chip">⭐ {oPts} puan</span>
+            {!revealed2 && secsLeft != null && <span className="lq-chip" style={secsLeft <= 5 ? { color: '#fca5a5' } : undefined}>⏱ {secsLeft} sn</span>}
+          </div>
         </div>
         <div style={{ textAlign: 'center', marginBottom: 16 }}>
           <div style={{ fontSize: 18, fontWeight: 800 }}>{revealed2 ? 'Logo açıklandı!' : 'Ekrandaki logo ne?'}</div>
           <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>
-            {revealed2 ? 'Sunucu değerlendiriyor…' : 'Tahminini yaz ve gönder'}
+            {revealed2 ? 'Sonuç aşağıda' : timeUp ? 'Süre doldu' : 'Tahminini yaz ve gönder'}
           </div>
         </div>
         {!revealed2 && (
@@ -586,12 +649,12 @@ export default function LogoQuiz({ onHome, joinCode }) {
             <div className="lq-guess-row">
               <input className="lq-guess-input" placeholder="Tahminin…"
                 value={mySubmitted ? myGuess.text : guessInput}
-                disabled={mySubmitted}
+                disabled={mySubmitted || timeUp}
                 onChange={e => setGuessInput(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') submitGuess() }}
               />
               <button className="lq-btn lq-btn-primary" style={{ width: 'auto', padding: '13px 22px' }}
-                disabled={mySubmitted} onClick={submitGuess}>Gönder</button>
+                disabled={mySubmitted || timeUp} onClick={submitGuess}>Gönder</button>
             </div>
             {mySubmitted && <div className="lq-submitted">✅ Tahminin gönderildi!</div>}
           </>
@@ -605,7 +668,7 @@ export default function LogoQuiz({ onHome, joinCode }) {
               ? { background: 'rgba(239,68,68,.1)', border: '1px solid rgba(239,68,68,.3)', color: '#fca5a5' }
               : { background: 'rgba(245,158,11,.1)', color: '#fcd34d' }),
           }}>
-            {myGuess.correct === true ? '✅ Doğru! +1 puan' : myGuess.correct === false ? '❌ Yanlış!' : '⏳ Sonuç bekleniyor…'}
+            {myGuess.correct === true ? `✅ Doğru! +${oPts} puan` : myGuess.correct === false ? '❌ Yanlış!' : '⏳ Sonuç bekleniyor…'}
           </div>
         )}
       </div>
