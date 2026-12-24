@@ -826,3 +826,42 @@ input:focus-visible {
 .pl-pasa-head { display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--text-muted); font-weight: 700; font-size: 18px; }
 .pl-pasa-letter { background: var(--accent); color: #fff; border-radius: 14px; min-width: 52px; padding: 2px 12px; font-size: 38px; font-weight: 900; line-height: 1.2; }
 .pl-pasa-letter.big { font-size: 56px; min-width: 76px; }
+
+/* ===== Sunucu (TV) oyun ekranı: kaydırma gerektirmez, butonlar altta sabit ===== */
+.pl-hostscreen { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; justify-content: flex-start; padding: calc(var(--nav-h) + 8px) 16px 0; }
+.pl-hgrid { flex: 1; min-height: 0; width: 100%; max-width: 1400px; display: flex; flex-direction: column; align-items: center; overflow-y: auto; padding-bottom: 8px; }
+.pl-hl { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.pl-hr { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.pl-hr .guesses-box, .pl-hr .lq-player-list { max-width: 560px; }
+.pl-hbar { width: 100%; padding: 8px 0 12px; display: flex; justify-content: center; background: linear-gradient(to top, var(--bg) 75%, transparent); flex: 0 0 auto; }
+.pl-hbar .lq-action-row { flex-direction: row; flex-wrap: wrap; justify-content: center; max-width: 1000px; }
+.pl-hbar .lq-btn { width: auto; flex: 0 1 auto; padding-left: 20px; padding-right: 20px; }
+.pl-hl .guesses-box { max-width: 560px; }
+/* Geniş ekran (TV / bilgisayar): sol soru, sağ cevaplar — alt alta değil yan yana */
+@media (min-width: 900px) and (min-aspect-ratio: 3/2) {
+  .pl-hgrid { flex-direction: row; align-items: stretch; gap: 24px; overflow: hidden; }
+  .pl-hl { flex: 1.1 1 0; min-width: 0; justify-content: center; overflow: hidden; }
+  .pl-hr { flex: 1 1 0; min-width: 0; overflow-y: auto; justify-content: flex-start; padding-right: 4px; }
+  .pl-hl .pl-top, .pl-hl .logo-frame.pl-frame { max-width: 100%; }
+  .pl-hl .logo-frame { width: min(100%, 640px); height: auto; min-height: 0; max-height: 52vh; margin-bottom: 12px; }
+  .pl-hl .logo-frame img, .pl-hl .logo-frame.pl-frame img { max-height: 42vh; max-width: 90%; }
+  .pl-hl .logo-frame:not(.pl-frame) { height: 40vh; }
+  .pl-hr .guesses-box, .pl-hr .lq-player-list { max-width: 100%; }
+}
+@media (max-height: 800px) {
+  .pl-hl .pl-clue { font-size: 16px; padding: 8px 12px; }
+  .pl-hl .pl-text { font-size: 21px; padding: 8px; }
+  .pl-hl .pl-emoji { font-size: 60px; }
+  .pl-hl .pl-pasa-letter { font-size: 30px; }
+  .pl-hostscreen .guess-row { padding: 6px 10px; margin-bottom: 4px; }
+}
+
+/* Geri tuşu: çıkış uyarısı ve onay penceresi */
+.ys-toast { position: fixed; left: 50%; bottom: 36px; transform: translateX(-50%); background: rgba(20,20,40,.96); color: #fff; padding: 14px 26px; border-radius: 30px; border: 2px solid var(--accent2); font-weight: 800; font-size: 18px; z-index: 3000; box-shadow: var(--shadow); }
+.ys-confirm { position: fixed; inset: 0; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; z-index: 3000; padding: 20px; }
+.ys-confirm-box { background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius); padding: 28px; max-width: 460px; width: 100%; text-align: center; }
+.ys-confirm-box h3 { font-size: 22px; margin-bottom: 8px; }
+.ys-confirm-box p { color: var(--text-muted); margin-bottom: 20px; }
+.ys-confirm-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.ys-confirm-actions .lq-btn { width: auto; padding-left: 26px; padding-right: 26px; }
+.pl-hr > *, .pl-hl > * { flex-shrink: 0; }

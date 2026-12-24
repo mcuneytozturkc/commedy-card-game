@@ -50,6 +50,9 @@ export default function LogoQuiz({ onHome, joinCode }) {
   const unsubRef    = useRef(null)
   const sessionRef  = useRef(null)
 
+  // Geri tuşu koruması: açık oturum varken App onay sorar
+  useEffect(() => { window.__ysActive = joined; return () => { window.__ysActive = false } }, [joined])
+
   useEffect(() => { refreshContent() }, [])
 
   // Sunucu saati (oyuncuların saatleri farklı olsa da süre herkeste aynı bitsin)
@@ -550,7 +553,8 @@ export default function LogoQuiz({ onHome, joinCode }) {
     return (
       <>
         {onlineNav}
-        <div className="screen screen-lq">
+        <div className="screen screen-lq pl-hostscreen">
+          <div className="pl-hgrid"><div className="pl-hl">
           <div className={'logo-frame' + (oLogo?.type === 'icon' && !revealed2 ? ' blurred' : '')}>
             <span className="logo-num-badge">{oIdx + 1} / {onlineLogos.length}</span>
             <span className={'diff-badge-sm ' + DIFF_BADGE[data.difficulty]}>{DIFF_LABEL[data.difficulty]}</span>
@@ -563,6 +567,7 @@ export default function LogoQuiz({ onHome, joinCode }) {
           <div style={{ textAlign: 'center', color: 'var(--text-muted)', marginBottom: 14, fontSize: 14 }}>
             {revealed2 ? 'Logo açıldı — tahminler otomatik değerlendirildi, gerekirse ✅/❌ ile düzelt' : 'Oyuncular tahmin giriyor…'}
           </div>
+          </div><div className="pl-hr">
           <div className="guesses-box">
             <div className="gb-title"><span>Tahminler</span><span>{submitted}/{onlinePlayers.length} gönderdi</span></div>
             {onlinePlayers.length === 0 && <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>Tahminler burada görünecek…</div>}
@@ -605,9 +610,10 @@ export default function LogoQuiz({ onHome, joinCode }) {
               <span className="lq-chip" key={p}>👤 {p} · {data.players[p]?.score || 0}</span>
             ))}
           </div>
-          <div className="lq-action-row">
+          </div></div>
+          <div className="pl-hbar"><div className="lq-action-row">
             {!revealed2
-              ? <button className="lq-btn lq-btn-primary" onClick={hostReveal}>🔍 Logoyu Göster</button>
+              ? <button className="lq-btn lq-btn-primary" onClick={hostReveal} autoFocus={secsLeft === 0}>🔍 Logoyu Göster</button>
               : <>
                   <button className="lq-btn lq-btn-green" onClick={hostNext}>
                     {oIdx + 1 >= onlineLogos.length ? 'Bitir ve Skorlar 🏁' : 'Sonraki Logo →'}
@@ -615,7 +621,7 @@ export default function LogoQuiz({ onHome, joinCode }) {
                   <button className="lq-btn lq-btn-outline" onClick={hostEnd}>Oyunu Bitir</button>
                 </>
             }
-          </div>
+          </div></div>
         </div>
       </>
     )

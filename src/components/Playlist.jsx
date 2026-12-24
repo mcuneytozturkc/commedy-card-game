@@ -26,7 +26,7 @@ const KINDS = {
 }
 // Ana ekrandaki tek "Ülke Bilmece" oyunu: sunucu kurulumda emojiden mi bayraktan mı bilineceğini seçer
 const COUNTRY = { emoji: '🌍', label: 'Ülke Bilmece' }
-const DEFAULT_ROUNDS = ['logo', 'flag', 'emoji', 'clues', 'tf'].map(k => ({ uid: k, cat: '', kind: k, on: k !== 'clues', n: KINDS[k].n, dur: KINDS[k].dur, pts: KINDS[k].pts, diff: k === 'logo' ? 'hepsi' : 'kolay' }))
+const DEFAULT_ROUNDS = ['logo', 'flag', 'emoji', 'clues', 'pasa', 'tf'].map(k => ({ uid: k, cat: '', kind: k, on: k !== 'clues' && k !== 'pasa', n: KINDS[k].n, dur: KINDS[k].dur, pts: KINDS[k].pts, diff: k === 'logo' ? 'hepsi' : 'kolay' }))
 const DIFFS = { kolay: '😊 Kolay', orta: '😤 Orta', zor: '🔥 Zor', hepsi: '🎲 Karışık' }
 const HOST_KEY = 'ys_pl_host'
 const ME_KEY = 'ys_pl_me'
@@ -132,6 +132,8 @@ export default function Playlist({ onHome, joinCode, only }) {
   const sessionRef = useRef(null)
   const appliedRef = useRef(-1)   // puanı işlenen son soru
 
+  // Geri tuşu koruması: açık oturum varken App onay sorar
+  useEffect(() => { window.__ysActive = joined; return () => { window.__ysActive = false } }, [joined])
   useEffect(() => { refreshContent() }, [])
   // TV: kurulum ekranı açılınca ilk satıra odaklan
   useEffect(() => {
@@ -519,7 +521,8 @@ export default function Playlist({ onHome, joinCode, only }) {
     return (
       <>
         {nav}
-        <div className="screen screen-lq" onKeyDown={navKeys}>
+        <div className="screen screen-lq pl-hostscreen" onKeyDown={navKeys}>
+          <div className="pl-hgrid"><div className="pl-hl">
           <div className="pl-top">
             <span className="pl-round-badge">{data.roundTitle}</span>
             <span className="pl-points">{data.points} puan</span>
@@ -550,6 +553,7 @@ export default function Playlist({ onHome, joinCode, only }) {
             {k ? KINDS[k.kind].prompt : ''}{k && k.qtype === 'text' && parseNum(k.answer) != null ? <div className="lq-info" style={{ fontSize: 13, marginTop: 6 }}>🎯 Cevap bir sayı: en yakın tahmin doğru sayılır</div> : null}{revealed && k ? <div className="pl-answer">{k.kind === 'clues' ? 'Bilgi' : 'Doğru cevap'}: <b>{data.reveal?.answer}</b></div> : null}
           </div>
 
+          </div><div className="pl-hr">
           <div className="guesses-box">
             <div className="gb-title"><span>Cevaplar</span><span>{answeredN}/{players.length} cevapladı</span></div>
             {players.map(p => {
@@ -588,7 +592,8 @@ export default function Playlist({ onHome, joinCode, only }) {
             ))}
           </div>
 
-          <div className="lq-action-row" style={{ flexWrap: 'wrap' }}>
+          </div></div>
+          <div className="pl-hbar"><div className="lq-action-row" style={{ flexWrap: 'wrap' }}>
             {!revealed && (
               <>
                 {phase === 'answering' && (paused
@@ -607,7 +612,7 @@ export default function Playlist({ onHome, joinCode, only }) {
                 <button className="lq-btn lq-btn-outline" onClick={hostEnd}>Oyunu Bitir</button>
               </>
             )}
-          </div>
+          </div></div>
         </div>
       </>
     )

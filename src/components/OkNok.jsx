@@ -38,6 +38,9 @@ export default function OkNok({ onHome, joinCode }) {
   const unsubRef = useRef(null)
   const mainRef = useRef(null)
 
+  // Geri tuşu koruması: açık oturum varken App onay sorar
+  useEffect(() => { const on = !!role; window.__ysActive = on; return () => { window.__ysActive = false } }, [role])
+
   useEffect(() => {
     const on = () => setIsOnline(true), off = () => setIsOnline(false)
     window.addEventListener('online', on); window.addEventListener('offline', off)

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Home from './components/Home.jsx'
 import CardGame from './components/CardGame.jsx'
 import ModeSelect from './components/ModeSelect.jsx'
@@ -37,9 +37,45 @@ export default function App() {
   // Oyun içeriğini (kartlar, sorular, logolar) Firebase'den yenile; olmazsa önbellek/gömülü liste kullanılır
   useEffect(() => { refreshContent() }, [])
 
-  // Android TV Geri tuşu = tarayıcı geçmişi: alt ekrandayken Geri ana sayfaya döner (uygulamayı kapatmaz)
+  // Android TV Geri tuşu = tarayıcı geçmişi. Geçmiş: [base, home, (oyun)]
+  //  • oyundayken Geri → ana sayfa (oturum açıksa önce "çıkılsın mı?" sorulur)
+  //  • ana sayfada Geri → "çıkmak için tekrar bas" uyarısı; 2 sn içinde ikinci basış uygulamadan çıkar
+  const viewRef = useRef(view)
+  viewRef.current = view
+  const [confirmLeave, setConfirmLeave] = useState(false)
+  const [exitHint, setExitHint] = useState(false)
+  const lastBackRef = useRef(0)
   useEffect(() => {
-    const onPop = () => setView({ name: 'home' })
+    try {
+      if (!window.history.state?.ys) {
+        const v = viewRef.current
+        window.history.replaceState({ ys: 'base' }, '')
+        window.history.pushState({ ys: 'home' }, '')
+        if (v.name !== 'home') window.history.pushState({ ys: v.name }, '')
+      }
+    } catch { /* yoksay */ }
+    const onPop = (e) => {
+      const ys = e.state && e.state.ys
+      const cur = viewRef.current
+      if (ys === 'base') {
+        // ana sayfadan Geri
+        const now = Date.now()
+        if (now - lastBackRef.current < 2200) { window.history.back(); return }
+        lastBackRef.current = now
+        window.history.pushState({ ys: 'home' }, '')
+        setView({ name: 'home' })
+        setExitHint(true)
+        setTimeout(() => setExitHint(false), 2200)
+        return
+      }
+      if (window.__ysActive && cur.name !== 'home') {
+        // açık oyun oturumu varken yanlışlıkla çıkmayı önle
+        window.history.pushState({ ys: cur.name }, '')
+        setConfirmLeave(true)
+        return
+      }
+      setView({ name: 'home' })
+    }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
@@ -53,6 +89,7 @@ export default function App() {
     setView(v)
   }
   const goHome = () => {
+    window.__ysActive = false
     if (window.history.state && window.history.state.ys) window.history.back()
     else setView({ name: 'home' })
   }
@@ -62,37 +99,62 @@ export default function App() {
     setView(v)
   }
 
-  if (view.name === 'modeselect') {
+  const screenEl = (() => {
+    if (view.name === 'modeselect') {
+      return (
+        <ModeSelect
+          gameId={view.gameId}
+          onHome={goHome}
+          onSingleScreen={() => replaceWith({ name: 'cardgame', gameId: view.gameId })}
+        />
+      )
+    }
+    if (view.name === 'cardgame') {
+      return <CardGame key={view.gameId} gameId={view.gameId} onHome={goHome} />
+    }
+    if (view.name === 'logoquiz') {
+      return <LogoQuiz key={view.joinCode || 'lq'} joinCode={view.joinCode} onHome={goHome} />
+    }
+    if (view.name === 'oknok') {
+      return <OkNok key={view.joinCode || 'ok'} joinCode={view.joinCode} onHome={goHome} />
+    }
+    if (view.name === 'playlist') {
+      return <Playlist key={(view.joinCode || 'pl') + (view.only || '')} joinCode={view.joinCode} only={view.only} onHome={goHome} />
+    }
+    if (view.name === 'submitqr') {
+      return <SubmitQr onHome={goHome} />
+    }
     return (
-      <ModeSelect
-        gameId={view.gameId}
-        onHome={goHome}
-        onSingleScreen={() => replaceWith({ name: 'cardgame', gameId: view.gameId })}
+      <Home
+        onOpenGame={(gameId) => open({ name: 'modeselect', gameId })}
+        onOpenLogoQuiz={() => open({ name: 'logoquiz' })}
+        onOpenOkNok={() => open({ name: 'oknok' })}
+        onOpenPlaylist={(only) => open({ name: 'playlist', only })}
+        onOpenSubmit={() => open({ name: 'submitqr' })}
       />
     )
-  }
-  if (view.name === 'cardgame') {
-    return <CardGame key={view.gameId} gameId={view.gameId} onHome={goHome} />
-  }
-  if (view.name === 'logoquiz') {
-    return <LogoQuiz key={view.joinCode || 'lq'} joinCode={view.joinCode} onHome={goHome} />
-  }
-  if (view.name === 'oknok') {
-    return <OkNok key={view.joinCode || 'ok'} joinCode={view.joinCode} onHome={goHome} />
-  }
-  if (view.name === 'playlist') {
-    return <Playlist key={(view.joinCode || 'pl') + (view.only || '')} joinCode={view.joinCode} only={view.only} onHome={goHome} />
-  }
-  if (view.name === 'submitqr') {
-    return <SubmitQr onHome={goHome} />
-  }
+  })()
+
+  const leaveNow = () => { window.__ysActive = false; setConfirmLeave(false); if (window.history.state && window.history.state.ys && window.history.state.ys !== 'home') window.history.back(); else setView({ name: 'home' }) }
   return (
-    <Home
-      onOpenGame={(gameId) => open({ name: 'modeselect', gameId })}
-      onOpenLogoQuiz={() => open({ name: 'logoquiz' })}
-      onOpenOkNok={() => open({ name: 'oknok' })}
-      onOpenPlaylist={(only) => open({ name: 'playlist', only })}
-      onOpenSubmit={() => open({ name: 'submitqr' })}
-    />
+    <>
+      {screenEl}
+      {exitHint && <div className="ys-toast" role="status">Çıkmak için tekrar Geri'ye bas</div>}
+      {confirmLeave && (
+        <div className="ys-confirm" role="dialog" aria-modal="true" onKeyDown={(e) => {
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const b = [...e.currentTarget.querySelectorAll('button')]; const i = b.indexOf(document.activeElement); b[(i + 1) % b.length]?.focus() }
+          else if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); setConfirmLeave(false) }
+        }}>
+          <div className="ys-confirm-box">
+            <h3>Oyundan çıkılsın mı?</h3>
+            <p>Açık oyun oturumu var. Çıkarsan oyun ekranı kapanır.</p>
+            <div className="ys-confirm-actions">
+              <button className="lq-btn lq-btn-primary" autoFocus onClick={() => setConfirmLeave(false)}>Oyuna dön</button>
+              <button className="lq-btn lq-btn-outline" onClick={leaveNow}>Çık</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   )
 }
