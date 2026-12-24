@@ -200,7 +200,7 @@ function render() {
       <div class="note" style="margin-bottom:.8rem">Kendine ${solo ? '' : 'ya da takımına '}oy veremezsin.</div>` +
       opts.map(u => {
         const spn = ((D.players || {})[sp[u.id]] || {}).name, sel = u.id === myVote;
-        return `<button class="vote-btn ${sel ? 'sel' : ''}" style="border-color:${sel ? 'var(--gold)' : unitColor(u)}" onclick="vote('${u.id}')">
+        return `<button class="vote-btn ${sel ? 'sel' : ''}" style="border-color:${sel ? 'var(--gold)' : unitColor(u)}" onclick="vote(${jsq(u.id)})">
           <span class="ltr" style="background:${unitColor(u)}">${unitEmoji(D, u)}</span><span>${esc(u.name)}${!solo && spn ? ' <em>— ' + esc(spn) + '</em>' : ''}</span></button>`;
       }).join('') + `<div class="ok">${myVote ? '✅ Oyun kaydedildi — değiştirebilirsin' : ''}</div>`);
   } else if (phase === 'judge') {
@@ -218,7 +218,7 @@ function renderTeamPick(us) {
   const counts = {}; entries(D.players).forEach(([, p]) => { if (p.team) counts[p.team] = (counts[p.team] || 0) + 1; });
   const key = 'pick|' + us.map(t => t.id + (counts[t.id] || 0)).join(',');
   setPanel(key, '<div class="big" style="font-size:1.6rem">Takımını seç</div>' + us.map(t =>
-    `<button class="team-btn" style="border-color:${unitColor(t)}" onclick="pickTeam('${t.id}')"><span>${unitEmoji(D, t)} ${esc(t.name)}</span><small>${counts[t.id] || 0} kişi</small></button>`).join(''));
+    `<button class="team-btn" style="border-color:${unitColor(t)}" onclick="pickTeam(${jsq(t.id)})"><span>${unitEmoji(D, t)} ${esc(t.name)}</span><small>${counts[t.id] || 0} kişi</small></button>`).join(''));
 }
 function pickTeam(tid) { pref.update({ team: tid }); }
 function changeTeam() { pref.update({ team: null }); }

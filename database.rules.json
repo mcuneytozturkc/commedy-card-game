@@ -2,10 +2,12 @@
   "rules": {
     "sessions": {
       ".read": true,
-      ".write": true,
       ".indexOn": [
         "createdAt"
-      ]
+      ],
+      "$code": {
+        ".write": "$code.matches(/^[A-Za-z0-9]{4,10}$/)"
+      }
     },
     "cards": {
       "approved": {
@@ -16,7 +18,7 @@
         ".read": "auth != null && (auth.uid === 'wsk7G8rLgAgfcNp7Y5r2a7BJuk13' || auth.uid === 'nC3eYjdaepZpOVvBUVtCAbIsl9B2')",
         "$id": {
           ".write": "(auth != null && (auth.uid === 'wsk7G8rLgAgfcNp7Y5r2a7BJuk13' || auth.uid === 'nC3eYjdaepZpOVvBUVtCAbIsl9B2')) || (!data.exists() && newData.exists())",
-          ".validate": "newData.hasChildren(['game', 'type', 'text', 'category', 'createdAt'])",
+          ".validate": "$id.matches(/^[A-Za-z0-9_-]{1,40}$/) && newData.hasChildren(['game', 'type', 'text', 'category', 'createdAt'])",
           "game": {
             ".validate": "newData.isString() && newData.val().matches(/^(comedy|pantomime|theatre|imitation|riddle)$/)"
           },

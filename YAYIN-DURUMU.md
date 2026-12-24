@@ -35,3 +35,8 @@
 ## Play'de herkese açık yayına girince
 - `public/config.js` içinde `window.YS_STORE_LIVE = true` yap, siteyi (Render) yeniden yayınla. Telefon sayfasındaki (play.html) "Uygulamayı paylaş / Puanla" satırı o zaman görünür.
 - Uygulama içindeki (React) "Nasıl oynanır" penceresinde aynı düğmeler her zaman görünür; Play bağlantısı `YS_STORE_URL`.
+
+## 1.1.0 (versionCode 5) — hazırlık (2026-12-24)
+- Yeni: Pasaparola (Playlist tarzı), Logo Bilmece'de logonun kendi puanı/süresi + otomatik değerlendirme + Karışık seviye, Ülke Bilmece, sayısal en yakın cevap, oyuncu sınırı kaldırıldı, TV D-pad.
+- Güvenlik: satır içi onclick XSS düzeltmesi (jsq), bağımlılık yama güncellemeleri, `database.rules.json` sıkılaştırıldı (Firebase konsolunda YAYINLANMALI).
+- Adımlar: `git push origin HEAD` → `npm run sync:android` → Android Studio'da Signed AAB → Play Console (Üretim) → yayın notları.

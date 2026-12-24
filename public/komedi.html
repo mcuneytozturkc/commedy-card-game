@@ -380,7 +380,7 @@ function renderGame() {
     if (phase === 'result' && winners[u.id]) cls.push('win');
     const key = phase === 'judge' && sp && i < 9 ? `<span class="key">[${i + 1}]</span>` : '';
     const crown = phase === 'result' && winners[u.id] ? '🏆 ' : '';
-    return `<div class="${cls.join(' ')}" style="border-color:${unitColor(u)}" ${phase === 'judge' && sp ? `tabindex="0" role="button" onclick="award('${u.id}')"` : ''}>
+    return `<div class="${cls.join(' ')}" style="border-color:${unitColor(u)}" ${phase === 'judge' && sp ? `tabindex="0" role="button" onclick="award(${jsq(u.id)})"` : ''}>
       <div class="th"><span>${crown}${unitEmoji(D, u)} ${esc(u.name)} ${key}</span><span class="score">${(D.scores || {})[u.id] || 0}</span></div>
       <div class="stat">${stat}</div></div>`;
   }).join('');

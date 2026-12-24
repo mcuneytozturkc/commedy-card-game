@@ -28,6 +28,9 @@ function shuffle(a) {
   for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; }
   return r;
 }
+// Satır içi onclick/oninput içinde güvenli JS dizgisi (örn. onclick="fn(${jsq(id)})"). Anahtarlar kullanıcıdan gelebilir.
+function jsq(v) { return esc(JSON.stringify(String(v == null ? '' : v))); }
+
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 }

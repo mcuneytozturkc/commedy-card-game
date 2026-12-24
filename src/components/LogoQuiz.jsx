@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { ref, set, update, get, onValue, runTransaction, serverTimestamp } from 'firebase/database'
+import { ref, set, update, get, onValue, serverTimestamp } from 'firebase/database'
 import { cleanupOldSessions } from '../sessionCleanup.js'
 import Navbar from './Navbar.jsx'
 import QrCode from './QrCode.jsx'

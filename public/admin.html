@@ -200,21 +200,21 @@ function pendingHtml(c) {
   const cls = a.hardDup ? 'dup' : a.matches.length ? 'sim' : '';
   const flag = a.hardDup ? '<span class="badge red">Mükerrer</span>' : a.matches.length ? '<span class="badge gold">Benzer var</span>' : '';
   const body = ed
-    ? `<textarea oninput="draft('${c.id}','text',this.value)">${esc(d.text)}</textarea>
-       <input type="text" value="${esc(d.category || '')}" placeholder="Kategori" oninput="draft('${c.id}','category',this.value)">
-       ${c.game === 'riddle' ? `<input type="text" value="${esc(d.answer || '')}" placeholder="Cevap" oninput="draft('${c.id}','answer',this.value)">` : ''}`
+    ? `<textarea oninput="draft(${jsq(c.id)},'text',this.value)">${esc(d.text)}</textarea>
+       <input type="text" value="${esc(d.category || '')}" placeholder="Kategori" oninput="draft(${jsq(c.id)},'category',this.value)">
+       ${c.game === 'riddle' ? `<input type="text" value="${esc(d.answer || '')}" placeholder="Cevap" oninput="draft(${jsq(c.id)},'answer',this.value)">` : ''}`
     : `<div class="txt">${esc(c.text)}</div>${c.answer ? `<div class="ans">Cevap: ${esc(c.answer)}</div>` : ''}`;
   return `<div class="item ${cls}"><div class="meta">${gameBadge(c.game)}<span class="badge">${esc(c.type)}</span><span class="badge">${esc(c.category || '')}</span>${flag}<span>${esc(c.author || 'anonim')} · ${fmt(c.createdAt)}</span></div>
     ${body}${matchesHtml(a)}
     <div class="actions">
-      ${ed ? `<button class="btn" onclick="saveEdit('${c.id}', this)">Kaydet</button><button class="btn ghost" onclick="cancelEdit('${c.id}')">Vazgeç</button>`
-           : `<button class="btn ok" ${a.hardDup ? 'disabled' : ''} onclick="approve('${c.id}', this)">✅ Onayla</button><button class="btn ghost" onclick="startEdit('${c.id}')">✏️ Düzenle</button><button class="btn no" onclick="reject('${c.id}', this)">🗑️ Reddet</button>`}
+      ${ed ? `<button class="btn" onclick="saveEdit(${jsq(c.id)}, this)">Kaydet</button><button class="btn ghost" onclick="cancelEdit(${jsq(c.id)})">Vazgeç</button>`
+           : `<button class="btn ok" ${a.hardDup ? 'disabled' : ''} onclick="approve(${jsq(c.id)}, this)">✅ Onayla</button><button class="btn ghost" onclick="startEdit(${jsq(c.id)})">✏️ Düzenle</button><button class="btn no" onclick="reject(${jsq(c.id)}, this)">🗑️ Reddet</button>`}
     </div></div>`;
 }
 function approvedHtml(c) {
   return `<div class="item"><div class="meta">${gameBadge(c.game)}<span class="badge">${esc(c.category || '')}</span><span>${esc(c.author || 'anonim')} · onay: ${fmt(c.approvedAt)}</span></div>
     <div class="txt">${esc(c.text)}</div>${c.answer ? `<div class="ans">Cevap: ${esc(c.answer)}</div>` : ''}
-    <div class="actions"><button class="btn no" onclick="removeApproved('${c.id}', this)">Oyundan kaldır</button></div></div>`;
+    <div class="actions"><button class="btn no" onclick="removeApproved(${jsq(c.id)}, this)">Oyundan kaldır</button></div></div>`;
 }
 
 // ───────── Eylemler ─────────
@@ -320,7 +320,7 @@ function ccFieldHtml(f, val, onin, idAttr, editing) {
 function ccBuild() {
   $('content-panel').innerHTML = `
     <div class="card" style="margin-bottom:1rem">
-      <div class="tabs" id="cc-tabs">${Object.keys(COLLS).map(k => `<button class="tab" id="cc-tab-${k}" onclick="ccOpen('${k}')">${COLLS[k].label}</button>`).join('')}</div>
+      <div class="tabs" id="cc-tabs">${Object.keys(COLLS).map(k => `<button class="tab" id="cc-tab-${k}" onclick="ccOpen(${jsq(k)})">${COLLS[k].label}</button>`).join('')}</div>
       <div class="meta" id="cc-info"></div>
       <div id="cc-msg" class="err"></div>
       <div id="cc-add"></div>
@@ -380,8 +380,8 @@ function ccList() {
   $('cc-info').innerHTML = `<span class="badge">${all.length} kayıt</span>${q ? `<span class="badge">${rows.length} sonuç</span>` : ''}${cc.key === 'pasa' ? `<span class="badge ${missing.length ? 'gold' : 'ok'}">${PASA_LETTERS.length - missing.length} / ${PASA_LETTERS.length} harf için soru var${missing.length ? ' · eksik: ' + missing.join(' ') : ''}</span>` : ''}${noLevel ? `<span class="badge gold">${noLevel} logonun seviyesi atanmamış (eski kural geçerli)</span> <button class="btn ghost" onclick="ccAutoLevels(this)">🎯 Seviyesizlere otomatik seviye ata</button>` : ''}${all.length ? '' : '<span class="badge gold">Boş — uygulama gömülü yedek listeyi kullanıyor. "Yerleşik içeriği Firebase\'e yükle"ye bas.</span>'}`;
   if (!rows.length) { $('cc-list').innerHTML = '<div class="empty">Kayıt yok.</div>'; return; }
   $('cc-list').innerHTML = rows.slice(0, ccLimit).map(([id, r]) => cc.editId === id
-    ? `<div class="item"><div class="meta"><span class="badge">düzenleniyor</span></div>${c.fields.map(f => ccFieldHtml(f, cc.draft[f[0]], `cc.draft['${f[0]}']=this.value`, '', true)).join('')}${c.img ? `<div style="margin-bottom:.6rem">${cc.draft.img ? `<img src="${cc.draft.img}" class="lgthumb"> ` : ''}<input type="file" accept="image/png,image/jpeg" onchange="ccDraftImg(this)"></div>` : ''}<div class="actions"><button class="btn" onclick="ccSave('${id}', this)">Kaydet</button><button class="btn ghost" onclick="cc.editId=null;ccList()">Vazgeç</button></div></div>`
-    : `<div class="item">${c.img ? ccThumb(r) : ''}<div class="txt">${esc(c.title(r))}</div><div class="meta" style="margin:.3rem 0 0">${esc(c.sub(r) || '')}${c.img && r.img && !c.imgRequired ? ' <span class="badge ok">🖼️ yüklenen görsel</span>' : ''}</div><div class="actions"><button class="btn ghost" onclick="ccEdit('${id}')">✏️ Düzenle</button>${c.img ? `<label class="btn ghost" style="cursor:pointer;display:inline-block"><span class="lbl">🖼️ ${c.imgReplace}</span><input type="file" accept="image/png,image/jpeg" style="display:none" onchange="ccReplaceImg('${id}', this)"></label>${r.img && !c.imgRequired ? `<button class="btn ghost" onclick="ccRemoveImg('${id}', this)">Görseli kaldır</button>` : ''}` : ''}<button class="btn no" onclick="ccDel('${id}', this)">🗑️ Sil</button></div></div>`).join('')
+    ? `<div class="item"><div class="meta"><span class="badge">düzenleniyor</span></div>${c.fields.map(f => ccFieldHtml(f, cc.draft[f[0]], `cc.draft['${f[0]}']=this.value`, '', true)).join('')}${c.img ? `<div style="margin-bottom:.6rem">${cc.draft.img ? `<img src="${cc.draft.img}" class="lgthumb"> ` : ''}<input type="file" accept="image/png,image/jpeg" onchange="ccDraftImg(this)"></div>` : ''}<div class="actions"><button class="btn" onclick="ccSave(${jsq(id)}, this)">Kaydet</button><button class="btn ghost" onclick="cc.editId=null;ccList()">Vazgeç</button></div></div>`
+    : `<div class="item">${c.img ? ccThumb(r) : ''}<div class="txt">${esc(c.title(r))}</div><div class="meta" style="margin:.3rem 0 0">${esc(c.sub(r) || '')}${c.img && r.img && !c.imgRequired ? ' <span class="badge ok">🖼️ yüklenen görsel</span>' : ''}</div><div class="actions"><button class="btn ghost" onclick="ccEdit(${jsq(id)})">✏️ Düzenle</button>${c.img ? `<label class="btn ghost" style="cursor:pointer;display:inline-block"><span class="lbl">🖼️ ${c.imgReplace}</span><input type="file" accept="image/png,image/jpeg" style="display:none" onchange="ccReplaceImg(${jsq(id)}, this)"></label>${r.img && !c.imgRequired ? `<button class="btn ghost" onclick="ccRemoveImg(${jsq(id)}, this)">Görseli kaldır</button>` : ''}` : ''}<button class="btn no" onclick="ccDel(${jsq(id)}, this)">🗑️ Sil</button></div></div>`).join('')
     + (rows.length > ccLimit ? `<div class="empty">${ccLimit} / ${rows.length} kayıt gösteriliyor.<div style="margin-top:.6rem"><button class="tab" onclick="ccMore()">⬇ ${Math.min(CC_PAGE, rows.length - ccLimit)} kayıt daha göster</button> <button class="tab" onclick="ccMore(true)">Tümünü göster (${rows.length})</button></div></div>` : '');
 }
 function ccClean(rec) {
